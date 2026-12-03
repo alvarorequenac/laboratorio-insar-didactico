@@ -331,8 +331,8 @@ const WRAP_PALETTES = {
 
 const STATE = {
   example: 'volcano',
-  view2d: 'vertical',
-  view3d: 'vertical',
+  view2d: 'wrapped',
+  view3d: 'wrapped',
   lambdaCm: 5.55,
   incidenceDeg: 39,
   scale: 1.0,
@@ -1357,8 +1357,8 @@ function fullRefresh() {
 }
 
 function resetAll() {
-  STATE.view2d = 'vertical';
-  STATE.view3d = 'vertical';
+  STATE.view2d = 'wrapped';
+  STATE.view3d = 'wrapped';
   STATE.lambdaCm = 5.55;
   STATE.incidenceDeg = 39;
   STATE.scale = 1.0;
@@ -1369,8 +1369,8 @@ function resetAll() {
   STATE.palette = 'insar';
   STATE.wrapPalette = 'cyclic';
   STATE.autoScale = true;
-  dom.view2dSelect.value = 'vertical';
-  dom.view3dSelect.value = 'vertical';
+  dom.view2dSelect.value = 'wrapped';
+  dom.view3dSelect.value = 'wrapped';
   dom.labLambda.value = 56; STATE.orbit = 'asc'; STATE.height3d = 'dv';
   if (byId('orbit-select')) byId('orbit-select').value = 'asc';
   if (byId('height3d-select')) byId('height3d-select').value = 'dv';

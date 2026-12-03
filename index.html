@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261203c">
+  <link rel="stylesheet" href="styles.css?v=20261203d">
 </head>
 <body>
   <div class="bg-orbit"></div>
@@ -194,23 +194,23 @@
           </label>
           <label class="control"><span>Vista 2D</span>
             <select id="view2d-select">
-              <option value="wrapped">Fase envuelta (interferograma)</option>
+              <option value="wrapped" selected>Fase envuelta (interferograma)</option>
               <option value="unwrapped">Fase desenvuelta</option>
               <option value="displacement">Desplazamiento LOS (dLOS)</option>
-              <option value="vertical" selected>Desplazamiento vertical estimado (dV) — alzamiento/subsidencia</option>
+              <option value="vertical">Desplazamiento vertical estimado (dV) — alzamiento/subsidencia</option>
               <option value="amplitude">Imagen de amplitud (contexto)</option>
             </select>
           </label>
           <label class="control"><span>Vista 3D</span>
             <select id="view3d-select">
-              <option value="wrapped">Interferograma sobre el relieve deformado</option>
+              <option value="wrapped" selected>Interferograma sobre el relieve deformado</option>
               <option value="unwrapped">Relieve coloreado con la fase desenvuelta</option>
               <option value="displacement">Relieve coloreado con dLOS</option>
-              <option value="vertical" selected>Alzamiento vertical (dV) — relieve</option>
+              <option value="vertical">Alzamiento vertical (dV) — relieve</option>
             </select>
           </label>
           <div class="control-group" style="gap:.45rem">
-            <strong>Vista por defecto: alzamiento vertical (dV) en 2D y 3D, con los colores arcoíris del interferograma</strong>
+            <strong>Vista por defecto: interferograma (fase envuelta) en 2D y 3D; la altura 3D es el desplazamiento vertical</strong>
             <small class="muted"><strong>dLOS</strong> es el cambio de distancia satélite–suelo en la línea de vista (oblicua). Convención: dLOS &gt; 0 = acercamiento (rango disminuye), dLOS &lt; 0 = alejamiento.</small>
             <small class="muted"><strong>dV estimado</strong> = dLOS/cos(θ). Es una aproximación que <strong>asume movimiento puramente vertical</strong>; no es una medición vertical directa.</small>
             <small class="muted">2D y 3D usan la misma vista y la misma escala/paleta de colores. El color representa el valor en la escala: si cruza el centro (cero), cambia el signo; si no, el signo se mantiene aunque cambie el tono.</small>
@@ -395,11 +395,11 @@
   </main>
 
     <footer class="footer">
-    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03c · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03d · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
     <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="app.js?v=20261203c"></script>
+  <script src="app.js?v=20261203d"></script>
 </body>
 </html>
