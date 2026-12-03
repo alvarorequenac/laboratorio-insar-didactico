@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorio InSar Didáctico</title>
+  <meta name="description" content="Aplicación interactiva para visualizar e interpretar InSAR: ondas, fase, interferogramas, unwrap 2D y 3D con ejemplos ficticios y reales.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261203c">
+</head>
+<body>
+  <div class="bg-orbit"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">InSAR</div>
+      <div>
+        <p class="eyebrow">Laboratorio didáctico</p>
+        <h1>Visualiza e interpreta InSAR</h1>
+      </div>
+    </div>
+    <nav class="topnav tabs" aria-label="Secciones">
+      <button class="tab-btn active" data-tab="inicio" aria-selected="true">Inicio</button>
+      <button class="tab-btn" data-tab="ondas" aria-selected="false">Ondas</button>
+      <button class="tab-btn" data-tab="laboratorio" aria-selected="false">Laboratorio 2D/3D</button>
+      <button class="tab-btn" data-tab="crear" aria-selected="false">Crea tu ejemplo</button>
+      <button class="tab-btn" data-tab="glosario" aria-selected="false">Glosario</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- INICIO -->
+    <section class="panel tab-panel active" data-tab-panel="inicio">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">¿Qué vas a aprender?</p>
+          <h2>De la onda al mapa de deformación</h2>
+          <p class="lead">InSAR usa ondas de radar para medir cambios muy pequeños en la superficie terrestre. Esta app te permite experimentar con la fase, ver interferogramas en 2D, desenvolver la fase en 3D y practicar la interpretación con ejemplos ficticios y un caso real simplificado.</p>
+          <div class="hero-actions">
+            <button class="btn primary" type="button" onclick="document.querySelector('[data-tab=\'ondas\']').click()">Empezar con ondas</button>
+            <button class="btn ghost" type="button" onclick="document.querySelector('[data-tab=\'laboratorio\']').click()">Ir al laboratorio</button>
+          </div>
+          <div class="quick-facts">
+            <article class="fact"><span class="fact-k">1</span><div><strong>Onda</strong><p>El radar viaja como onda y vuelve con una fase.</p></div></article>
+            <article class="fact"><span class="fact-k">2</span><div><strong>Interferograma</strong><p>Compara dos imágenes y muestra diferencias de fase en colores.</p></div></article>
+            <article class="fact"><span class="fact-k">3</span><div><strong>Unwrap</strong><p>Convierte franjas repetidas en desplazamiento continuo.</p></div></article>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="mini-diagram">
+            <svg viewBox="0 0 520 320" role="img" aria-label="Esquema simple de InSAR">
+              <defs>
+                <linearGradient id="skyG" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#dff3ff"/><stop offset="100%" stop-color="#f7fbff"/></linearGradient>
+                <linearGradient id="groundG" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" stop-color="#c9b18a"/><stop offset="100%" stop-color="#9d835d"/></linearGradient>
+              </defs>
+              <rect x="0" y="0" width="520" height="320" fill="url(#skyG)" rx="18"/>
+              <path d="M0 250 C80 235, 130 235, 190 245 C260 258, 320 270, 390 255 C440 244, 480 244, 520 250 L520 320 L0 320 Z" fill="url(#groundG)"/>
+              <path d="M170 248 C230 235, 280 235, 340 250" fill="none" stroke="#ff7043" stroke-width="4" stroke-dasharray="8 8"/>
+              <g transform="translate(350,55)">
+                <rect x="-40" y="0" width="80" height="28" rx="8" fill="#243b53"/>
+                <rect x="-12" y="28" width="24" height="18" fill="#486581"/>
+                <rect x="-70" y="8" width="30" height="4" fill="#243b53"/>
+                <rect x="40" y="8" width="30" height="4" fill="#243b53"/>
+                <circle cx="0" cy="14" r="6" fill="#7ec8e3"/>
+              </g>
+              <path d="M350 90 L230 245" stroke="#1f7a8c" stroke-width="3" stroke-dasharray="6 6"/>
+              <path d="M350 90 L290 238" stroke="#1f7a8c" stroke-width="3"/>
+              <text x="358" y="52" font-size="14" fill="#243b53" font-weight="600">Satélite (pasada 1 y 2)</text>
+              <text x="48" y="220" font-size="13" fill="#5d4037">Superficie antes</text>
+              <text x="220" y="286" font-size="13" fill="#bf360c">Superficie después (deformación)</text>
+              <text x="150" y="150" font-size="13" fill="#0b5d6b">La distancia cambia → cambia la fase</text>
+            </svg>
+          </div>
+          <p class="caption">Idea clave: si el suelo se mueve entre dos pasadas del satélite, la onda regresa con una fase distinta.</p>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-top:1.5rem">
+        <p class="eyebrow">Cómo leer los colores</p>
+        <h2>La clave para interpretar InSAR</h2>
+      </div>
+      <div class="rules">
+        <div class="rule"><strong>1. Mira la barra de color</strong><p>Siempre lee los valores mínimo, medio y máximo. El color no significa "sube" o "baja" por sí solo: depende de la escala y la paleta elegida.</p></div>
+        <div class="rule"><strong>2. Fase envuelta = ciclos</strong><p>En un interferograma envuelto, los colores se repiten cada 2π. Cada ciclo se llama franja. Más franjas juntas = mayor gradiente de deformación.</p></div>
+        <div class="rule"><strong>3. Desenvuelta = continuo</strong><p>El unwrap elimina saltos de 2π. La escala se vuelve continua: puedes comparar valores de forma directa con la barra de color.</p></div>
+        <div class="rule"><strong>4. LOS no es vertical</strong><p>InSAR mide en línea de vista (LOS). Convención usada: dLOS &gt; 0 = acercamiento al satélite (rango disminuye), dLOS &lt; 0 = alejamiento. La vertical estimada usa dV = dLOS/cos(θ) y supone movimiento puramente vertical.</p></div>
+      </div>
+
+      <div class="section-head" style="margin-top:1.5rem">
+        <p class="eyebrow">Conceptos básicos</p>
+        <h2>Definiciones rápidas</h2>
+        <p>Haz clic en una tarjeta para ver la explicación.</p>
+      </div>
+      <div class="concept-grid" id="concept-grid"></div>
+      <div class="definition-box" id="definition-box" aria-live="polite">
+        <h3 id="definition-title">Selecciona un concepto</h3>
+        <p id="definition-text">Aquí aparecerá una definición clara y corta.</p>
+        <p class="definition-extra" id="definition-extra"></p>
+      </div>
+    </section>
+
+    <!-- ONDAS -->
+    <section class="panel tab-panel" data-tab-panel="ondas" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Onda y fase</p>
+        <h2>¿Cómo funcionan las ondas en InSAR?</h2>
+        <p>El radar envía una onda electromagnética. La onda viaja al suelo, rebota y vuelve al satélite. Si el suelo se movió, el camino de ida y vuelta cambia y la fase de la onda también cambia.</p>
+      </div>
+
+      <div class="wave-explain">
+        <div class="card explain-card">
+          <h3>Idea visual</h3>
+          <ol class="steps">
+            <li><strong>El satélite emite una onda.</strong> Piensa en una ola con crestas y valles.</li>
+            <li><strong>La onda vuelve.</strong> Si el suelo se acerca o aleja, la onda regresa "corrida" en el tiempo/fase.</li>
+            <li><strong>Se compara con otra pasada.</strong> La diferencia de fase (Δφ) es la señal que usa InSAR.</li>
+            <li><strong>La fase se envuelve.</strong> Solo se mide dentro de -π a π, por eso aparecen franjas repetidas.</li>
+          </ol>
+          <div class="formula card-sub">
+            <div>Δφ ≈ 4π · Δd / λ</div>
+            <small>Δφ: cambio de fase. Δd: desplazamiento en línea de vista (LOS). λ: longitud de onda. El 4π aparece porque la onda va y vuelve.</small>
+          </div>
+        </div>
+        <div class="card canvas-card">
+          <canvas id="wave-canvas" width="900" height="360" aria-label="Gráfico de ondas y fase"></canvas>
+          <div class="legend-row">
+            <span class="leg"><i class="sw sw-blue"></i>Onda referencia (pasada 1)</span>
+            <span class="leg"><i class="sw sw-red"></i>Onda con desplazamiento (pasada 2)</span>
+            <span class="leg"><i class="sw sw-phase"></i>Diferencia de fase Δφ</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wave-layout" style="margin-top:1rem">
+        <div class="controls card">
+          <h3>Prueba tú mismo</h3>
+          <label class="control"><span>Longitud de onda (λ)</span><div class="range-row"><input id="wave-lambda" type="range" min="20" max="120" value="56"><input id="wave-lambda-num" class="num-input" type="number" min="20" max="120" value="56"></div><output id="wave-lambda-out">5.6 cm</output></label>
+          <label class="control"><span>Amplitud</span><div class="range-row"><input id="wave-amp" type="range" min="10" max="60" value="35"><input id="wave-amp-num" class="num-input" type="number" min="10" max="60" value="35"></div><output id="wave-amp-out">35</output></label>
+          <label class="control"><span>Desplazamiento del suelo (LOS)</span><div class="range-row"><input id="wave-shift" type="range" min="-30" max="30" value="8"><input id="wave-shift-num" class="num-input" type="number" min="-30" max="30" value="8"></div><output id="wave-shift-out">8 mm</output></label>
+          <div class="control-note">
+            <strong>Lectura rápida</strong>
+            <p id="wave-reading">Un desplazamiento LOS de 8 mm (acercamiento) cambia la fase porque la onda recorre ida y vuelta.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>¿Qué debes observar?</h3>
+          <div class="rules" style="grid-template-columns:1fr 1fr;">
+            <div class="rule"><strong>Más desplazamiento</strong><p>La onda roja se corre más respecto a la azul. Δφ aumenta.</p></div>
+            <div class="rule"><strong>Mayor longitud de onda</strong><p>La misma deformación produce un cambio de fase menor. Bandas L/P son menos sensibles a pequeños cambios que C/X.</p></div>
+            <div class="rule"><strong>Fase envuelta</strong><p>Si Δφ pasa de 2π, el interferograma "da la vuelta" y aparece una nueva franja.</p></div>
+            <div class="rule"><strong>Ida y vuelta</strong><p>Por eso el factor es 4π: el radar mide el cambio en el camino de ida y regreso.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LABORATORIO -->
+    <section class="panel tab-panel" data-tab-panel="laboratorio" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Visualización interactiva</p>
+        <h2>Interferograma 2D y Unwrap 3D</h2>
+        <p>El mapa 2D y la superficie 3D comparten exactamente los mismos colores. En 3D la altura es el desplazamiento vertical estimado: lo que sube es alzamiento y lo que baja es subsidencia. Pulsa "Ver el paso de 2D a 3D" para ver cómo el mapa plano se convierte en relieve, y mira el perfil para entender por qué la fase envuelta "sube y cae de golpe".</p>
+      </div>
+
+      <div class="lab-layout">
+        <div class="controls card">
+          <label class="control"><span>Ejemplo</span>
+            <select id="example-select">
+              <optgroup label="Ficticios">
+                <option value="volcano">Ficticio: Volcán inflándose</option>
+                <option value="subsidence">Ficticio: Subsidencia urbana</option>
+                <option value="fault">Ficticio: Falla/coseísmico</option>
+              </optgroup>
+              <optgroup label="Varios cambios de nivel (didácticos)">
+                <option value="escalones">Escalones de alzamiento (terrazas)</option>
+                <option value="rampa">Rampa continua (basculamiento)</option>
+                <option value="ondulacion">Alzamientos y subsidencias alternados</option>
+                <option value="domos">Tres domos de distinta altura</option>
+              </optgroup>
+              <optgroup label="Reales simplificados: Chile">
+                <option value="laguna_maule">Laguna del Maule (alzamiento volcánico)</option>
+                <option value="lazufre">Lazufre (alzamiento amplio)</option>
+                <option value="cordon_caulle">Cordón Caulle</option>
+                <option value="calbuco">Volcán Calbuco, erupción 2015 (deflación)</option>
+                <option value="illapel">Terremoto de Illapel 2015, Mw 8.3</option>
+                <option value="maule2010">Terremoto del Maule 2010, Mw 8.8</option>
+                <option value="atacama">Salar de Atacama (subsidencia)</option>
+              </optgroup>
+              <optgroup label="Otros reales simplificados">
+                <option value="real">Volcán La Cumbre, Galápagos (2020)</option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="control"><span>Vista 2D</span>
+            <select id="view2d-select">
+              <option value="wrapped">Fase envuelta (interferograma)</option>
+              <option value="unwrapped">Fase desenvuelta</option>
+              <option value="displacement">Desplazamiento LOS (dLOS)</option>
+              <option value="vertical" selected>Desplazamiento vertical estimado (dV) — alzamiento/subsidencia</option>
+              <option value="amplitude">Imagen de amplitud (contexto)</option>
+            </select>
+          </label>
+          <label class="control"><span>Vista 3D</span>
+            <select id="view3d-select">
+              <option value="wrapped">Interferograma sobre el relieve deformado</option>
+              <option value="unwrapped">Relieve coloreado con la fase desenvuelta</option>
+              <option value="displacement">Relieve coloreado con dLOS</option>
+              <option value="vertical" selected>Alzamiento vertical (dV) — relieve</option>
+            </select>
+          </label>
+          <div class="control-group" style="gap:.45rem">
+            <strong>Vista por defecto: alzamiento vertical (dV) en 2D y 3D, con los colores arcoíris del interferograma</strong>
+            <small class="muted"><strong>dLOS</strong> es el cambio de distancia satélite–suelo en la línea de vista (oblicua). Convención: dLOS &gt; 0 = acercamiento (rango disminuye), dLOS &lt; 0 = alejamiento.</small>
+            <small class="muted"><strong>dV estimado</strong> = dLOS/cos(θ). Es una aproximación que <strong>asume movimiento puramente vertical</strong>; no es una medición vertical directa.</small>
+            <small class="muted">2D y 3D usan la misma vista y la misma escala/paleta de colores. El color representa el valor en la escala: si cruza el centro (cero), cambia el signo; si no, el signo se mantiene aunque cambie el tono.</small>
+          </div>
+
+          <div class="control-group">
+            <strong>Colores</strong>
+            <label class="control"><span>Paleta (desenvuelta/desplazamiento)</span>
+              <select id="palette-select">
+                <option value="insar" selected>Igual al interferograma (arcoíris continuo)</option>
+              </select>
+            </label>
+            <label class="control"><span>Paleta fase envuelta</span>
+              <select id="wrap-palette-select">
+                <option value="cyclic">Cíclico arcoíris (clásico)</option>
+                <option value="cyclic2">Cíclico alternativo</option>
+              </select>
+            </label>
+            <label class="control check"><input type="checkbox" id="auto-scale-chk" checked> <span>Escala automática</span></label>
+            <div class="two-col">
+              <label class="control"><span>Mín. (mm / escala)</span><input id="color-min" type="number" value="-30" step="1"></label>
+              <label class="control"><span>Máx. (mm / escala)</span><input id="color-max" type="number" value="30" step="1"></label>
+            </div>
+            <small class="muted">El mín/máx manual se usa cuando desactivas escala automática (en desplazamiento LOS/vertical; en fase desenvuelta se convierte aprox.).</small>
+          </div>
+
+          <label class="control"><span>Longitud de onda</span><div class="range-row"><input id="lab-lambda" type="range" min="31" max="240" value="56"><input id="lab-lambda-num" class="num-input" type="number" min="31" max="240" value="56"></div><output id="lab-lambda-out">5.6 cm (C)</output></label>
+          <label class="control"><span>Órbita del satélite</span>
+            <select id="orbit-select">
+              <option value="asc" selected>Ascendente (vuela hacia el norte, mira al este desde el oeste)</option>
+              <option value="desc">Descendente (vuela hacia el sur, mira al oeste desde el este)</option>
+            </select>
+          </label>
+          <label class="control"><span>Ángulo de incidencia (θ)</span><div class="range-row"><input id="lab-inc" type="range" min="20" max="60" value="39"><input id="lab-inc-num" class="num-input" type="number" min="20" max="60" value="39"></div><output id="lab-inc-out">39° (cos θ = 0.78)</output></label>
+          <label class="control"><span>Escala de deformación</span><div class="range-row"><input id="lab-scale" type="range" min="20" max="180" value="100"><input id="lab-scale-num" class="num-input" type="number" min="20" max="180" value="100"></div><output id="lab-scale-out">100%</output></label>
+          <label class="control"><span>Ruido atmosférico</span><div class="range-row"><input id="lab-noise" type="range" min="0" max="80" value="10"><input id="lab-noise-num" class="num-input" type="number" min="0" max="80" value="10"></div><output id="lab-noise-out">10%</output></label>
+          <label class="control"><span>Opacidad de franjas</span><div class="range-row"><input id="lab-fringe" type="range" min="20" max="100" value="90"><input id="lab-fringe-num" class="num-input" type="number" min="20" max="100" value="90"></div><output id="lab-fringe-out">90%</output></label>
+          <div class="button-row">
+            <button class="btn ghost small" id="reset-btn" type="button">Reiniciar</button>
+            <button class="btn ghost small" id="animate-btn" type="button">Animar deformación</button>
+          </div>
+          <div class="inspector card-sub" aria-live="polite">
+            <strong>Inspector de píxel</strong>
+            <div class="inspect-grid">
+              <div><span class="k">Este, Norte</span><span id="insp-xy">-</span></div>
+              <div><span class="k">Fase envuelta</span><span id="insp-wrap">-</span></div>
+              <div><span class="k">Fase desenvuelta</span><span id="insp-unw">-</span></div>
+              <div><span class="k">dLOS</span><span id="insp-disp">-</span></div>
+              <div><span class="k">dV estimado</span><span id="insp-vert">-</span></div>
+              <div><span class="k">Vertical real</span><span id="insp-uz">-</span></div>
+              <div><span class="k">?</span><span id="insp-inc">39?</span></div>
+            </div>
+            <p class="inspect-note" id="insp-note">Convención: Δφ = 4π/λ · dLOS, con dLOS &gt; 0 cuando el suelo se acerca al satélite (rango disminuye). dV estimado = dLOS / cos(θ), suponiendo movimiento puramente vertical.</p>
+          </div>
+        </div>
+
+        <div class="viz-stack">
+          <div class="card canvas-card">
+            <div class="card-head">
+              <h3 id="map-title">Mapa 2D</h3>
+              <div class="pill" id="example-pill">Ficticio</div>
+            </div>
+            <canvas id="map-canvas" width="720" height="720" aria-label="Mapa InSAR 2D"></canvas>
+            <div class="colorbar-wrap">
+              <canvas id="colorbar" width="720" height="54" aria-label="Barra de color"></canvas>
+              <div class="colorbar-labels"><span id="cb-min">-</span><span id="cb-mid">0</span><span id="cb-max">-</span></div>
+              <p class="caption" id="colorbar-hint">La barra de color indica el valor representado por cada color.</p>
+            </div>
+            <p class="caption" id="map-caption"></p>
+          </div>
+
+          <div class="card canvas-card">
+            <div class="card-head">
+              <h3>Vista 3D: del mapa 2D al relieve (misma paleta y escala)</h3>
+              <div class="view3d-hint">Arrastra para rotar · Rueda para acercar</div>
+            </div>
+            <div class="relief-controls">
+              <button class="btn primary small" id="play-2d3d-btn" type="button">▶ Ver el paso de 2D a 3D</button>
+              <label class="control relief-range"><span>Relieve: plano (2D) → 3D</span><input id="relief-morph" type="range" min="0" max="100" value="100"><output id="relief-morph-out">100% del relieve</output></label>
+              <label class="control"><span>Altura 3D</span>
+                <select id="height3d-select">
+                  <option value="dv" selected>dV estimado desde InSAR</option>
+                  <option value="uz">Vertical real del modelo físico</option>
+                  <option value="topo">Topografía (DEM) con colores drapeados</option>
+                </select>
+              </label>
+              <label class="control check"><input type="checkbox" id="contour-chk" checked> <span>Curvas de nivel (1 por franja)</span></label>
+              <label class="control check" title="Oscurece las laderas para percibir mejor el relieve. Altera un poco los tonos respecto al 2D."><input type="checkbox" id="shade-chk"> <span>Sombreado (altera los tonos)</span></label>
+            </div>
+            <div id="three-wrap" class="three-wrap">
+              <canvas id="three-canvas"></canvas>
+              <div class="three-overlay" id="three-overlay">Cargando vista 3D...</div>
+            </div>
+            <div class="colorbar-wrap">
+              <canvas id="colorbar3d" width="720" height="54" aria-label="Barra de color 3D"></canvas>
+              <div class="colorbar-labels"><span id="cb3-min">-</span><span id="cb3-mid">0</span><span id="cb3-max">-</span></div>
+              <p class="caption" id="colorbar3d-hint">3D usa la misma paleta y escala que 2D.</p>
+            </div>
+            <p class="caption" id="three-caption">La vista 3D usa la misma paleta y escala que la barra de color.</p>
+          </div>
+
+          <div class="card canvas-card">
+            <div class="card-head">
+              <h3>Perfil: de las franjas a las alturas</h3>
+              <div class="pill">Unwrap paso a paso</div>
+            </div>
+            <canvas id="profile-canvas" width="900" height="400" aria-label="Perfil de fase envuelta y desplazamiento vertical"></canvas>
+            <p class="caption" id="profile-caption"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CREA TU EJEMPLO -->
+    <section class="panel tab-panel" data-tab-panel="crear" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Experimenta</p>
+        <h2>Crea tu propio ejemplo</h2>
+        <p>Diseña un patrón de deformación simple y luego ábrelo en el laboratorio para verlo en 2D, 3D, envuelto y desenvuelto.</p>
+      </div>
+
+      <div class="create-layout">
+        <div class="card controls">
+          <h3>Parámetros del ejemplo</h3>
+          <label class="control"><span>Tipo de patrón</span>
+            <select id="custom-type">
+              <option value="gaussian">Uplift / domo (gaussiano)</option>
+              <option value="subsidence">Subsidencia (cuenca)</option>
+              <option value="fault">Falla (escalón)</option>
+              <option value="ridge">Franja lineal / dique</option>
+            </select>
+          </label>
+          <label class="control"><span>Amplitud (mm verticales)</span><div class="range-row"><input id="custom-amp" type="range" min="5" max="80" value="25"><input id="custom-amp-num" class="num-input" type="number" min="5" max="80" value="25"></div><output id="custom-amp-out">25</output></label>
+          <label class="control"><span>Posición X (%)</span><div class="range-row"><input id="custom-x" type="range" min="10" max="90" value="50"><input id="custom-x-num" class="num-input" type="number" min="10" max="90" value="50"></div><output id="custom-x-out">50</output></label>
+          <label class="control"><span>Posición Y (%)</span><div class="range-row"><input id="custom-y" type="range" min="10" max="90" value="50"><input id="custom-y-num" class="num-input" type="number" min="10" max="90" value="50"></div><output id="custom-y-out">50</output></label>
+          <label class="control"><span>Ancho / sigma (%)</span><div class="range-row"><input id="custom-sigma" type="range" min="3" max="35" value="15"><input id="custom-sigma-num" class="num-input" type="number" min="3" max="35" value="15"></div><output id="custom-sigma-out">15</output></label>
+          <label class="control"><span>Azimut/orientación (°)</span><div class="range-row"><input id="custom-az" type="range" min="-90" max="90" value="0"><input id="custom-az-num" class="num-input" type="number" min="-90" max="90" value="0"></div><output id="custom-az-out">0</output></label>
+          <label class="control"><span>Signo</span>
+            <select id="custom-sign">
+              <option value="1">Positivo (alzamiento)</option>
+              <option value="-1">Negativo (subsidencia)</option>
+            </select>
+          </label>
+          <button class="btn primary" id="apply-custom-btn" type="button">Crear y ver en laboratorio</button>
+        </div>
+
+        <div class="card">
+          <h3>Cómo usarlo para aprender</h3>
+          <div class="rules" style="grid-template-columns:1fr;">
+            <div class="rule"><strong>1. Crea un patrón</strong><p>Elige un tipo y ajusta amplitud, posición y ancho. Luego pulsa "Crear y ver en laboratorio".</p></div>
+            <div class="rule"><strong>2. Compara envuelto vs desenvuelto</strong><p>En 2D, cambia entre fase envuelta y desenvuelta. Observa cómo las franjas se vuelven una superficie continua.</p></div>
+            <div class="rule"><strong>3. Mira la misma escala en 3D</strong><p>La vista 3D usa la misma paleta y escala. Si cambias la paleta o el min/max, cambia en ambos.</p></div>
+            <div class="rule"><strong>4. Prueba la escala de color</strong><p>Desactiva "Escala automática" en el laboratorio y define min/max. Esto te ayuda a entender cómo la elección de escala cambia la lectura visual.</p></div>
+          </div>
+          <div class="card-sub" style="margin-top:1rem">
+            <strong>Ejemplos guiados</strong>
+            <div class="example-grid" id="example-cards" style="margin-top:.75rem;grid-template-columns:repeat(2,1fr);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GLOSARIO -->
+    <section class="panel tab-panel" data-tab-panel="glosario" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Glosario</p>
+        <h2>Definiciones a pedido</h2>
+        <p>Busca un término o escribe una pregunta simple como "qué es fase", "qué es coherencia" o "unwrap".</p>
+      </div>
+      <div class="glossary-tools">
+        <input id="glossary-search" type="search" placeholder="Buscar: fase, coherencia, unwrap, LOS..." aria-label="Buscar en glosario">
+      </div>
+      <div class="glossary-layout">
+        <div class="glossary-list" id="glossary-list"></div>
+        <div class="glossary-detail card" id="glossary-detail" aria-live="polite">
+          <h3 id="glossary-term">Glosario InSAR</h3>
+          <p id="glossary-def">Selecciona un término para ver su definición.</p>
+          <p id="glossary-why" class="definition-extra"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+    <footer class="footer">
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03c · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="app.js?v=20261203c"></script>
+</body>
+</html>
