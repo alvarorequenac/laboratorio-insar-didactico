@@ -208,13 +208,31 @@ const EXAMPLES = {
     model: (x, y) => { let h = -50; for (let k = 1; k <= 5; k++) h += 20 * (0.5 + 0.5 * Math.tanh((x / 20 + 0.5 - k / 6) * 80)); return [0, 0, h]; },
   },
   rampa: {
-    id: 'rampa', noDecor: true, name: 'Didáctico: Rampa continua (basculamiento)', type: 'Didáctico', pill: 'Didáctico',
+    id: 'rampa', noDecor: true, name: 'Didáctico: Rampa que sube (basculamiento)', type: 'Didáctico', pill: 'Didáctico',
     extentKm: 20, lambdaCm: S1,
     desc: 'El terreno se inclina suavemente: bandas de color paralelas y regulares.',
     caption: 'Ejemplo didáctico: basculamiento vertical de −100 a +100 mm de oeste a este. Produce bandas paralelas e igualmente espaciadas: cada banda completa (rojo → amarillo → verde → cian → azul → lila) es una franja.',
     interp: 'Cuenta las bandas: número de franjas × λ/2 = diferencia total en LOS. Si el terreno se inclinara al revés, los colores avanzarían en el sentido contrario.',
     topo: (x, y) => topoFlat(x, y, 0.4),
     model: (x, y) => [0, 0, 10 * x],
+  },
+  rampa_baja: {
+    id: 'rampa_baja', noDecor: true, name: 'Didáctico: Rampa que desciende (basculamiento inverso)', type: 'Didáctico', pill: 'Didáctico',
+    extentKm: 20, lambdaCm: S1,
+    desc: 'La misma rampa pero bajando de oeste a este: los colores avanzan en sentido contrario.',
+    caption: 'Ejemplo didáctico: basculamiento vertical de +100 a −100 mm de oeste a este (el terreno desciende hacia el este). Compáralo con la rampa que sube: las bandas son iguales, pero de oeste a este los colores recorren la paleta al revés (lila → azul → cian → verde → amarillo → rojo).',
+    interp: 'El espaciado de las franjas dice cuánto cambia la altura; el ORDEN de los colores dice si sube o baja. Por eso un interferograma sin barra de color no permite saber el signo.',
+    topo: (x, y) => topoFlat(x, y, 0.4),
+    model: (x, y) => [0, 0, -10 * x],
+  },
+  rampa_mixta: {
+    id: 'rampa_mixta', noDecor: true, name: 'Didáctico: Sube y baja en el mismo ejemplo', type: 'Didáctico', pill: 'Didáctico',
+    extentKm: 20, lambdaCm: S1,
+    desc: 'Dos basculamientos juntos: el terreno sube hasta una cresta central y luego desciende.',
+    caption: 'Ejemplo didáctico: de oeste al centro el terreno sube (0 → +100 mm) y del centro al este baja (+100 → 0 mm), como un bloque basculado a ambos lados de una cresta. En la mitad oeste los colores avanzan en un sentido y en la mitad este en el contrario; en la cresta la secuencia se "da vuelta".',
+    interp: 'Busca la línea donde las bandas cambian de sentido: ahí está el punto más alto. Recorre el perfil: en la fase envuelta los saltos de lila a rojo aparecen a la izquierda y los de rojo a lila a la derecha.',
+    topo: (x, y) => topoFlat(x, y, 0.4),
+    model: (x, y) => [0, 0, 100 - 10 * Math.abs(x)],
   },
   ondulacion: {
     id: 'ondulacion', noDecor: true, name: 'Didáctico: Alzamientos y subsidencias alternados', type: 'Didáctico', pill: 'Didáctico',
@@ -344,6 +362,7 @@ const STATE = {
   gridN: 240,
   orbit: 'asc',
   height3d: 'dv',
+  invert: false,
   base: null,
   data: null,
   hover: null,
@@ -417,7 +436,7 @@ function generateData() {
   const uzT = new Float32Array(N * N);
   const L = losVector();
   const lambdaMm = STATE.lambdaCm * 10;
-  const k = STATE.animT * STATE.scale;
+  const k = STATE.animT * STATE.scale * (STATE.invert ? -1 : 1);
   let tMean = 0, nv = 0;
   for (let i = 0; i < N * N; i++) if (B.valid[i]) { tMean += B.topo[i]; nv++; }
   tMean /= Math.max(nv, 1);
@@ -763,7 +782,8 @@ function updateMapText(view) {
   else if (view === 'unwrapped') dir = ' Fase desenvuelta proporcional a dLOS (Δφ = 4π/λ · dLOS).';
   else if (view === 'wrapped') dir = ' Fase envuelta en [−π, π]: los ciclos de color (franjas) representan cambios de fase de 2π.';
   const geo = ` Mapa de ${STATE.data.extentKm} × ${STATE.data.extentKm} km, norte arriba. Órbita ${STATE.orbit === 'desc' ? 'descendente' : 'ascendente'}, θ = ${STATE.incidenceDeg}°, λ = ${fmt(STATE.lambdaCm,2)} cm.`;
-  dom.mapCaption.textContent = ex.caption + dir + geo;
+  const inv = STATE.invert ? ' ⚠ Signo INVERTIDO: lo que sube en el ejemplo original aquí baja (y viceversa).' : '';
+  dom.mapCaption.textContent = ex.caption + dir + geo + inv;
 }
 
 
@@ -1371,7 +1391,7 @@ function resetAll() {
   STATE.autoScale = true;
   dom.view2dSelect.value = 'wrapped';
   dom.view3dSelect.value = 'wrapped';
-  dom.labLambda.value = 56; STATE.orbit = 'asc'; STATE.height3d = 'dv';
+  dom.labLambda.value = 56; STATE.invert = false; if (byId('invert-chk')) byId('invert-chk').checked = false; STATE.orbit = 'asc'; STATE.height3d = 'dv';
   if (byId('orbit-select')) byId('orbit-select').value = 'asc';
   if (byId('height3d-select')) byId('height3d-select').value = 'dv';
   if (dom.labInc) dom.labInc.value = 39;
@@ -1526,6 +1546,8 @@ function wireEvents() {
   if (rm) rm.addEventListener('input', () => { ThreeView.tween = null; setMorph(Number(rm.value) / 100); });
   const pb = byId('play-2d3d-btn');
   if (pb) pb.addEventListener('click', play2Dto3D);
+  const ic = byId('invert-chk');
+  if (ic) ic.addEventListener('change', () => { STATE.invert = ic.checked; ThreeView.refMax = 0; fullRefresh(); });
   const os = byId('orbit-select');
   if (os) os.addEventListener('change', () => { STATE.orbit = os.value; fullRefresh(); });
   const hs = byId('height3d-select');

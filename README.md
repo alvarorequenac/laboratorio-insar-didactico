@@ -14,8 +14,10 @@ Aplicación web estática e interactiva para aprender los conceptos básicos de 
 - **Escala de color configurable**: paletas para fase envuelta y desenvuelta/desplazamiento, escala automática o mín/máx manual.
 - **Ejemplos ficticios**: volcán inflándose, subsidencia urbana y falla/coseísmica.
 - **Ejemplos reales simplificados**: La Cumbre (Galápagos, 2020) y casos de Chile: Laguna del Maule, Lazufre, Cordón Caulle, Calbuco 2015, terremotos de Illapel 2015 y Maule 2010, y subsidencia del Salar de Atacama. Valores aproximados con fines educativos; no son productos oficiales.
-- **Ejemplos con varios cambios de nivel**: escalones de alzamiento, rampa continua, alzamientos/subsidencias alternados y tres domos de distinta altura, para ver cómo avanzan los colores franja a franja (lila → rojo = una franja completa).
+- **Ejemplos con varios cambios de nivel**: escalones de alzamiento, rampa que sube, rampa que desciende, rampa que sube y baja, alzamientos/subsidencias alternados y tres domos de distinta altura, para ver cómo avanzan los colores franja a franja (lila → rojo = una franja completa).
 - **Crea tu propio ejemplo**: genera patrones personalizados y ábrelos en el laboratorio.
+
+- **Invertir signo/pendiente**: casilla del laboratorio que convierte cualquier alzamiento en subsidencia (y viceversa) para comparar.
 
 ## Modelos físicos
 

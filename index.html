@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261203d">
+  <link rel="stylesheet" href="styles.css?v=20261203e">
 </head>
 <body>
   <div class="bg-orbit"></div>
@@ -174,7 +174,9 @@
               </optgroup>
               <optgroup label="Varios cambios de nivel (didácticos)">
                 <option value="escalones">Escalones de alzamiento (terrazas)</option>
-                <option value="rampa">Rampa continua (basculamiento)</option>
+                <option value="rampa">Rampa que sube (basculamiento)</option>
+                <option value="rampa_baja">Rampa que desciende (basculamiento inverso)</option>
+                <option value="rampa_mixta">Sube y baja en el mismo ejemplo</option>
                 <option value="ondulacion">Alzamientos y subsidencias alternados</option>
                 <option value="domos">Tres domos de distinta altura</option>
               </optgroup>
@@ -245,6 +247,7 @@
             </select>
           </label>
           <label class="control"><span>Ángulo de incidencia (θ)</span><div class="range-row"><input id="lab-inc" type="range" min="20" max="60" value="39"><input id="lab-inc-num" class="num-input" type="number" min="20" max="60" value="39"></div><output id="lab-inc-out">39° (cos θ = 0.78)</output></label>
+          <label class="control check"><input type="checkbox" id="invert-chk"> <span>Invertir signo/pendiente (alzamiento ↔ subsidencia)</span></label>
           <label class="control"><span>Escala de deformación</span><div class="range-row"><input id="lab-scale" type="range" min="20" max="180" value="100"><input id="lab-scale-num" class="num-input" type="number" min="20" max="180" value="100"></div><output id="lab-scale-out">100%</output></label>
           <label class="control"><span>Ruido atmosférico</span><div class="range-row"><input id="lab-noise" type="range" min="0" max="80" value="10"><input id="lab-noise-num" class="num-input" type="number" min="0" max="80" value="10"></div><output id="lab-noise-out">10%</output></label>
           <label class="control"><span>Opacidad de franjas</span><div class="range-row"><input id="lab-fringe" type="range" min="20" max="100" value="90"><input id="lab-fringe-num" class="num-input" type="number" min="20" max="100" value="90"></div><output id="lab-fringe-out">90%</output></label>
@@ -395,11 +398,11 @@
   </main>
 
     <footer class="footer">
-    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03d · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03e · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
     <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="app.js?v=20261203d"></script>
+  <script src="app.js?v=20261203e"></script>
 </body>
 </html>
