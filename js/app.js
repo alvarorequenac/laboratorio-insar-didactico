@@ -34,18 +34,21 @@ function mogi(x, y, x0, y0, depthKm, dV) {
 
 // Compactación de un acuífero/reservorio somero (Geertsma): suma de núcleos de deformación
 // repartidos en una elipse de semiejes a, b (km) a una profundidad dada. dV total (negativo = compacta).
-function compaction(x, y, cx, cy, a, b, depthKm, dV, n = 7) {
-  let e = 0, nn = 0, z = 0, cnt = 0;
+function compaction(x, y, cx, cy, a, b, depthKm, dV, n = 18) {
+  let e = 0, nn = 0, z = 0;
+  let wsum = 0;
   const pts = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const u = (i + 0.5) / n * 2 - 1, v = (j + 0.5) / n * 2 - 1;
-    if (u * u + v * v <= 1) pts.push([cx + u * a, cy + v * b]);
+    const r2 = u * u + v * v;
+    if (r2 <= 1) {
+      const w = Math.exp(-1.2 * r2);
+      pts.push([cx + u * a, cy + v * b, w]);
+      wsum += w;
+    }
   }
-  // Profundidad efectiva: suaviza la suma discreta de núcleos (equivale a repartir el volumen de forma continua)
-  const sp = 2 * Math.max(a, b) / n;
-  const dEff = Math.sqrt(depthKm * depthKm + (0.75 * sp) ** 2);
-  for (const [px, py] of pts) {
-    const m = mogi(x, y, px, py, dEff, dV / pts.length);
+  for (const [px, py, w] of pts) {
+    const m = mogi(x, y, px, py, depthKm, dV * (w / wsum));
     e += m[0]; nn += m[1]; z += m[2];
   }
   return [e, nn, z];
@@ -112,6 +115,23 @@ function okada(x, y, f) {
   const uE = Math.sin(strike) * ux - Math.cos(strike) * uy;
   const uN = Math.cos(strike) * ux + Math.sin(strike) * uy;
   return [uE * 1e3, uN * 1e3, uz * 1e3];
+}
+
+// Falla con deslizamiento que disminuye hacia los bordes (como en los sismos reales):
+// se divide en nL × nW parches de Okada con deslizamiento parabólico (máximo al centro, ~0 en los bordes).
+function okadaTaper(x, y, f, nL = 8, nW = 5) {
+  const cd = Math.cos(f.dip * DEG), sd = Math.sin(f.dip * DEG), st = f.strike * DEG;
+  const dl = f.L / nL, dw = f.W / nW, s = [0, 0, 0];
+  for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
+    const a = (i + 0.5) / nL * 2 - 1, b = (j + 0.5) / nW * 2 - 1;
+    const w = Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
+    const al = a * f.L / 2, aw = b * f.W / 2;            // a lo largo del rumbo y pendiente abajo (km)
+    const cx = f.x0 + al * Math.sin(st) + aw * cd * Math.cos(st);
+    const cy = f.y0 + al * Math.cos(st) - aw * cd * Math.sin(st);
+    const u = okada(x, y, { x0: cx, y0: cy, depth: f.depth + aw * sd, strike: f.strike, dip: f.dip, L: dl, W: dw, rake: f.rake, slip: f.slip * w });
+    s[0] += u[0]; s[1] += u[1]; s[2] += u[2];
+  }
+  return s;
 }
 
 // Ruido de valor (value noise) determinista para topografía y atmósfera
@@ -188,13 +208,13 @@ const EXAMPLES = {
     model: (x, y) => compaction(x, y, 0, -1, 6.5, 3.8, 0.8, -4.0e6, 12),
   },
   fault: {
-    id: 'fault', name: 'Ficticio: Terremoto en falla inversa (Mw 6.6)', type: 'Ficticio', pill: 'Ficticio · Okada',
+    id: 'fault', height3d: 'uz', name: 'Ficticio: Terremoto en falla inversa ciega (Mw 6.5)', type: 'Ficticio', pill: 'Ficticio · Okada',
     extentKm: 60, lambdaCm: S1, gridN: 300,
-    desc: 'Falla inversa cortical que llega casi a la superficie (modelo de Okada).',
-    caption: 'Ejemplo ficticio con el modelo de Okada: falla inversa de 25 × 12 km, manteo 40°, con 1.2 m de deslizamiento (Mw ≈ 6.6), cuyo borde superior está a 0.5 km de profundidad. Cerca de la traza de la falla el gradiente es muy fuerte: las franjas se juntan tanto que casi no se pueden contar.',
-    interp: 'El bloque colgante (sobre la falla) se alza y el bloque yacente apenas se mueve. La concentración de franjas marca la traza de la falla; lejos de ella la deformación decae con la distancia.',
+    desc: 'Falla inversa cortical ciega (no llega a la superficie), modelo de Okada.',
+    caption: 'Ejemplo ficticio con el modelo de Okada: falla inversa ciega de 24 × 14 km, rumbo N30°E, manteo 35° hacia el ESE, con borde superior a 2 km de profundidad. El deslizamiento es máximo al centro (1.5 m) y baja a cero hacia los bordes, como en sismos reales (promedio ~0.7 m, Mw ≈ 6.5). Así se ve un sismo inverso típico en InSAR: un lóbulo de alzamiento sobre el bloque colgante y otro menor de hundimiento al otro lado.',
+    interp: 'El bloque colgante (al ESE, sobre la falla) se alza y forma el lóbulo con más franjas; al otro lado de la traza el suelo baja un poco. Como la falla no rompe la superficie, las franjas se aprietan pero no se cortan. El movimiento horizontal hace que dLOS cambie según la órbita: compara ascendente y descendente.',
     topo: (x, y) => 0.6 + 0.5 * Math.max(0, fbm(x / 12, y / 12, 41)) + 0.15 * fbm(x / 3, y / 3, 43),
-    model: (x, y) => okada(x, y, { x0: 0, y0: 0, depth: 0.5 + 6 * Math.sin(40 * DEG), strike: 30, dip: 40, L: 25, W: 12, rake: 90, slip: 1.2 }),
+    model: (x, y) => okadaTaper(x, y, { x0: 0, y0: 0, depth: 2 + 7 * Math.sin(35 * DEG), strike: 30, dip: 35, L: 24, W: 14, rake: 90, slip: 1.5 }),
   },
 
   // ---------- Didácticos: varios cambios de nivel (solo movimiento vertical) ----------
@@ -211,7 +231,7 @@ const EXAMPLES = {
     id: 'rampa', noDecor: true, name: 'Didáctico: Rampa que sube (basculamiento)', type: 'Didáctico', pill: 'Didáctico',
     extentKm: 20, lambdaCm: S1,
     desc: 'El terreno se inclina suavemente: bandas de color paralelas y regulares.',
-    caption: 'Ejemplo didáctico: basculamiento vertical de −100 a +100 mm de oeste a este. Produce bandas paralelas e igualmente espaciadas: cada banda completa (rojo → amarillo → verde → cian → azul → lila) es una franja.',
+    caption: 'Ejemplo didáctico: basculamiento vertical de -100 a +100 mm de oeste a este. Produce bandas paralelas e igualmente espaciadas: cada banda completa (rojo → amarillo → verde → cian → azul → lila) es una franja.',
     interp: 'Cuenta las bandas: número de franjas × λ/2 = diferencia total en LOS. Si el terreno se inclinara al revés, los colores avanzarían en el sentido contrario.',
     topo: (x, y) => topoFlat(x, y, 0.4),
     model: (x, y) => [0, 0, 10 * x],
@@ -220,7 +240,7 @@ const EXAMPLES = {
     id: 'rampa_baja', noDecor: true, name: 'Didáctico: Rampa que desciende (basculamiento inverso)', type: 'Didáctico', pill: 'Didáctico',
     extentKm: 20, lambdaCm: S1,
     desc: 'La misma rampa pero bajando de oeste a este: los colores avanzan en sentido contrario.',
-    caption: 'Ejemplo didáctico: basculamiento vertical de +100 a −100 mm de oeste a este (el terreno desciende hacia el este). Compáralo con la rampa que sube: las bandas son iguales, pero de oeste a este los colores recorren la paleta al revés (lila → azul → cian → verde → amarillo → rojo).',
+    caption: 'Ejemplo didáctico: basculamiento vertical de +100 a -100 mm de oeste a este (el terreno desciende hacia el este). Compáralo con la rampa que sube: las bandas son iguales, pero de oeste a este los colores recorren la paleta al revés (lila → azul → cian → verde → amarillo → rojo).',
     interp: 'El espaciado de las franjas dice cuánto cambia la altura; el ORDEN de los colores dice si sube o baja. Por eso un interferograma sin barra de color no permite saber el signo.',
     topo: (x, y) => topoFlat(x, y, 0.4),
     model: (x, y) => [0, 0, -10 * x],
@@ -280,7 +300,7 @@ const EXAMPLES = {
     id: 'cordon_caulle', name: 'Real simplificado: Cordón Caulle, erupción 2011 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 50, lambdaCm: S1,
     desc: 'Deflación durante la erupción riolítica de 2011–2012.',
-    caption: 'Real simplificado: Cordón Caulle (Región de Los Ríos). Durante la erupción de 2011–2012 el reservorio perdió volumen y la superficie se hundió del orden de decenas de cm. Aquí: Mogi a 5 km con −0.02 km³ (~19 cm de subsidencia). Valores aproximados; no es producto oficial.',
+    caption: 'Real simplificado: Cordón Caulle (Región de Los Ríos). Durante la erupción de 2011–2012 el reservorio perdió volumen y la superficie se hundió del orden de decenas de cm. Aquí: Mogi a 5 km con -0.02 km³ (~19 cm de subsidencia). Valores aproximados; no es producto oficial.',
     interp: 'Al salir el magma la superficie baja: las franjas son concéntricas como en una inflación, pero avanzan en sentido contrario (mira el perfil). El signo de la deformación se lee en el sentido en que cambian los colores.',
     topo: (x, y) => { const u = (x * 0.8 + y * 0.6), v = (-x * 0.6 + y * 0.8); return 1.2 + 0.9 * Math.exp(-(v * v) / 30 - (u * u) / 300) + 0.2 * fbm(x / 6, y / 6, 81); },
     model: (x, y) => mogi(x, y, 0, 0, 5, -2e7),
@@ -289,23 +309,23 @@ const EXAMPLES = {
     id: 'calbuco', name: 'Real simplificado: Volcán Calbuco, erupción 2015 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 50, lambdaCm: S1,
     desc: 'Deflación co-eruptiva de una cámara profunda en abril de 2015.',
-    caption: 'Real simplificado: Calbuco (Región de Los Lagos). Durante la erupción de abril de 2015 InSAR registró subsidencia de varios centímetros por el vaciamiento de un reservorio a ~8–10 km. Aquí: Mogi a 9 km con −0.04 km³ (~12 cm). Valores aproximados; no es producto oficial.',
+    caption: 'Real simplificado: Calbuco (Región de Los Lagos). Durante la erupción de abril de 2015 InSAR registró subsidencia de varios centímetros por el vaciamiento de un reservorio a ~8–10 km. Aquí: Mogi a 9 km con -0.04 km³ (~12 cm). Valores aproximados; no es producto oficial.',
     interp: 'Fuente profunda = patrón ancho y suave aunque el volcán sea un cono estrecho. Activa "Altura 3D: topografía" para ver el cono con la deformación drapeada encima.',
     topo: (x, y) => topoVolcano(x, y, 0, 0, 1.6, 5, 0.25),
     model: (x, y) => mogi(x, y, 0, 0, 9, -4.07e7),
   },
   illapel: {
-    id: 'illapel', name: 'Real simplificado: Terremoto de Illapel 2015, Mw 8.3 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
-    extentKm: 300, lambdaCm: ALOS, coastX: ILLAPEL_COAST, gridN: 320,
+    id: 'illapel', height3d: 'uz', name: 'Real simplificado: Terremoto de Illapel 2015, Mw 8.3 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
+    extentKm: 200, x0Km: 58, lambdaCm: ALOS, coastX: ILLAPEL_COAST, gridN: 320,
     desc: 'Megaterremoto de subducción: la costa se movió ~1.5 m al oeste.',
-    caption: 'Real simplificado: terremoto de Illapel (16-09-2015, Mw 8.3). Modelo de Okada: falla de subducción de 200 × 110 km, manteo 19°, 4 m de deslizamiento inverso. Norte arriba, la fosa y el mar a la izquierda (gris = sin datos: el radar no mide sobre el agua). Banda L (ALOS-2). Valores aproximados; no es producto oficial.',
+    caption: 'Real simplificado: terremoto de Illapel (16-09-2015, Mw 8.3). Modelo de Okada: falla de subducción de 200 × 110 km, manteo 19°, 4 m de deslizamiento inverso. Norte arriba. La ventana empieza en la costa (borde izquierdo) y se adentra 200 km hacia la cordillera; la fosa queda 80 km mar adentro. Banda L (ALOS-2). Valores aproximados; no es producto oficial.',
     interp: 'Cerca de la costa domina el movimiento horizontal hacia el oeste (~1.5 m): en órbita ascendente el satélite mira desde el oeste y "ve" ese movimiento como un gran acercamiento. Cambia a órbita descendente: el mismo terremoto produce un interferograma muy distinto.',
     topo: (x, y) => topoAndes(x, y, ILLAPEL_COAST(y)),
     model: (x, y) => okada(x, y, ILLAPEL_FAULT),
   },
   maule2010: {
-    id: 'maule2010', name: 'Real simplificado: Terremoto del Maule 2010, Mw 8.8 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
-    extentKm: 400, lambdaCm: ALOS, coastX: MAULE_COAST, gridN: 320,
+    id: 'maule2010', height3d: 'uz', name: 'Real simplificado: Terremoto del Maule 2010, Mw 8.8 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
+    extentKm: 260, x0Km: 140, lambdaCm: ALOS, coastX: MAULE_COAST, gridN: 320,
     desc: 'El 27-F: ruptura de ~460 km; alzamiento costero y subsidencia hacia el interior.',
     caption: 'Real simplificado: terremoto del Maule (27-02-2010, Mw 8.8). Modelo de Okada: falla de 460 × 145 km con rumbo N18°E, manteo 18° y 7 m de deslizamiento medio. Banda L (ALOS/PALSAR), como los interferogramas usados en los estudios del 27-F. La costa se alza y el interior se hunde. Valores aproximados; no es producto oficial.',
     interp: 'Sigue el perfil de oeste a este: la línea de alzamiento cero separa la costa que sube del valle que baja, como se observó en Arauco (alzamiento) y en zonas costeras al norte (subsidencia). Las decenas de franjas reflejan metros de desplazamiento.',
@@ -330,7 +350,7 @@ const EXAMPLES = {
     caption: 'Real simplificado inspirado en observaciones Sentinel-1 de la erupción de La Cumbre (Fernandina, 2020): la caldera se hundió por deflación de un reservorio somero (~2 km) y un flanco se alzó por la intrusión de un dique. Valores aproximados; no es producto oficial.',
     interp: 'Dos fuentes de distinto signo y profundidad: la deflación somera produce franjas concentradas en la caldera; el dique, un lóbulo de alzamiento estrecho en el flanco.',
     topo: (x, y) => { const r = Math.hypot(x, y); return topoVolcano(x, y, 0, 0, 1.4, 7, 0) - 0.9 * Math.exp(-Math.pow(r / 2.6, 4)); },
-    model: (x, y) => { const a = mogi(x, y, 0, 0, 2, -5e6), b = mogi(x, y, 4.5, -2, 1.2, 1.2e6); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    model: (x, y) => { const a = mogi(x, y, 0, 0, 2.2, -2.5e6), b = mogi(x, y, 4.5, -2, 1.6, 6e5); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
   },
 };
 
@@ -394,7 +414,7 @@ function makeNoise(seed) {
 }
 
 // Vector unitario de línea de vista (suelo → satélite) en coordenadas [Este, Norte, Arriba].
-// Satélite de mirada a la derecha. Rumbo de vuelo típico de Sentinel-1/ALOS: ascendente ≈ −12°, descendente ≈ 192°.
+// Satélite de mirada a la derecha. Rumbo de vuelo típico de Sentinel-1/ALOS: ascendente ≈ -12°, descendente ≈ 192°.
 function losVector() {
   const th = STATE.incidenceDeg * DEG;
   const hd = (STATE.orbit === 'desc' ? 192 : -12) * DEG;
@@ -413,12 +433,13 @@ function buildBase() {
   for (let j = 0; j < N; j++) {
     const y = E / 2 - (j / (N - 1)) * E;
     for (let i = 0; i < N; i++) {
-      const x = -E / 2 + (i / (N - 1)) * E;
+      const x = (ex.x0Km || 0) - E / 2 + (i / (N - 1)) * E;   // x0Km: centra la ventana en tierra
       const idx = j * N + i;
       const sea = ex.coastX && x < ex.coastX(y);
       valid[idx] = sea ? 0 : 1;
       topo[idx] = sea ? 0 : Math.max(ex.topo(x, y), 0);
-      if (!sea) { const u = ex.model(x, y); ue[idx] = u[0]; un[idx] = u[1]; uz[idx] = u[2]; }
+      // El fondo marino también se deforma (no hay datos InSAR ahí, pero sí movimiento real)
+      { const u = ex.model(x, y); ue[idx] = u[0]; un[idx] = u[1]; uz[idx] = u[2]; }
       // Turbulencia atmosférica: campo fractal con escalas de ~3 a ~25 km
       atm[idx] = fbm(x / 25, y / 25, 101, 5, 0.6) * 1.6;
       white[idx] = (rand() + rand() + rand() - 1.5);
@@ -433,7 +454,7 @@ function generateData() {
   const B = buildBase();
   const N = B.N;
   const disp = new Float32Array(N * N), unw = new Float32Array(N * N), wrap = new Float32Array(N * N), amp = new Float32Array(N * N);
-  const uzT = new Float32Array(N * N);
+  const uzT = new Float32Array(N * N), ueT = new Float32Array(N * N), unT = new Float32Array(N * N);
   const L = losVector();
   const lambdaMm = STATE.lambdaCm * 10;
   const k = STATE.animT * STATE.scale * (STATE.invert ? -1 : 1);
@@ -446,9 +467,9 @@ function generateData() {
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const idx = j * N + i;
-      if (!B.valid[idx]) { amp[idx] = 0.06 + 0.04 * rand(); continue; }
+      if (!B.valid[idx]) { amp[idx] = 0.06 + 0.04 * rand(); uzT[idx] = B.uz[idx] * k; ueT[idx] = B.ue[idx] * k; unT[idx] = B.un[idx] * k; continue; }
       const e = B.ue[idx] * k, n = B.un[idx] * k, u = B.uz[idx] * k;
-      uzT[idx] = u;
+      uzT[idx] = u; ueT[idx] = e; unT[idx] = n;
       let d = e * L[0] + n * L[1] + u * L[2]; // proyección en la línea de vista
       // Atmósfera: turbulenta (~k^-5/3) + estratificada (proporcional a la altura del terreno)
       const turb = B.atm[idx] * 18 * STATE.noise;
@@ -469,7 +490,11 @@ function generateData() {
   if (!isFinite(minD)) { minD = -1; maxD = 1; }
   // Decorrelación: donde la deformación cambia más de ~0.7π por píxel (p. ej. junto a la traza de una falla),
   // la fase se vuelve ruido y no se puede desenvolver. Los productos reales enmascaran esas zonas.
-  const decor = new Uint8Array(N * N);
+  // Ojo: la grilla de la app es gruesa (hasta ~1.3 km por píxel); un producto real tiene ~0.1 km por píxel.
+  // La decorrelación se decide con el gradiente por píxel REAL; donde solo la pantalla no alcanza a
+  // mostrar las franjas (aliasing), se marca aparte para no inventar ruido que no existe.
+  const decor = new Uint8Array(N * N), alias = new Uint8Array(N * N);
+  const realPx = 0.1, toReal = realPx / dx;
   if (!ex.noDecor) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const idx = j * N + i;
@@ -479,10 +504,11 @@ function generateData() {
       if (i > 0 && B.valid[idx - 1]) g = Math.max(g, Math.abs(unw[idx] - unw[idx - 1]));
       if (j + 1 < N && B.valid[idx + N]) g = Math.max(g, Math.abs(unw[idx + N] - unw[idx]));
       if (j > 0 && B.valid[idx - N]) g = Math.max(g, Math.abs(unw[idx] - unw[idx - N]));
-      if (g > 0.7 * Math.PI) { decor[idx] = 1; wrap[idx] = (rand() * 2 - 1) * Math.PI; }
+      if (g * toReal > 0.7 * Math.PI) { decor[idx] = 1; wrap[idx] = (rand() * 2 - 1) * Math.PI; }
+      else if (g > 0.7 * Math.PI) alias[idx] = 1;
     }
   }
-  STATE.data = { N, disp, unw, wrap, amp, uz: uzT, valid: B.valid, decor, topo: B.topo, minD, maxD, example: ex, extentKm: B.E };
+  STATE.data = { N, disp, unw, wrap, amp, uz: uzT, ue: ueT, un: unT, L, valid: B.valid, decor, alias, topo: B.topo, minD, maxD, example: ex, extentKm: B.E };
 }
 
 function fmt(v, digits = 2) { return Number(v).toFixed(digits); }
@@ -505,7 +531,7 @@ function setWaveReading() {
   dom.waveAmpOut.textContent = dom.waveAmp.value;
   dom.waveShiftOut.textContent = `${shiftMm} mm`;
   const dir = shiftMm > 0 ? 'acercamiento al satélite (rango disminuye)' : shiftMm < 0 ? 'alejamiento del satélite (rango aumenta)' : 'sin cambio LOS';
-  dom.waveReading.textContent = `Con ?=${fmt(lambdaCm / 10, 2)} cm y dLOS=${shiftMm} mm (${dir}), Δφ = 4π/λ · dLOS = ${fmt(dphi, 2)} rad (${fmt(cycles, 2)} ciclos).`;
+  dom.waveReading.textContent = `Con λ = ${fmt(lambdaCm / 10, 2)} cm y dLOS = ${shiftMm} mm (${dir}), Δφ = 4π/λ · dLOS = ${fmt(dphi, 2)} rad (${fmt(cycles, 2)} ciclos).`;
 }
 
 function drawWaves() {
@@ -569,11 +595,11 @@ function drawWaves() {
   ctx.fillStyle = '#f59e0b';
   ctx.beginPath(); ctx.moveTo(x0, yMark); ctx.lineTo(x0+6, yMark-4); ctx.lineTo(x0+6, yMark+4); ctx.fill();
   ctx.beginPath(); ctx.moveTo(x1, yMark); ctx.lineTo(x1-6, yMark-4); ctx.lineTo(x1-6, yMark+4); ctx.fill();
-  ctx.font = '14px "Space Grotesk", sans-serif';
+  ctx.font = '14px "Noto Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText(`Δφ = ${fmt(dphi, 2)} rad`, Math.min(x1 + 8, W - 160), yMark + 4);
 
   // labels
-  ctx.fillStyle = '#52606d'; ctx.font = '13px "IBM Plex Sans", sans-serif';
+  ctx.fillStyle = '#52606d'; ctx.font = '13px "Noto Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('Distancia / tiempo', W - 150, H - 12);
   ctx.save(); ctx.translate(16, mid + 40); ctx.rotate(-Math.PI/2); ctx.fillText('Amplitud', 0, 0); ctx.restore();
 }
@@ -657,6 +683,13 @@ function getColorScale(view) {
   const uAbs = Math.max(Math.abs(uMin), Math.abs(uMax), 1e-6);
 
   if (view === 'wrapped') return { min: -Math.PI, max: Math.PI, unit: 'rad', label: 'Fase envuelta' };
+  if (view === 'uz' || view === 'ue') {
+    const a = STATE.data[view]; let m = 1;
+    for (let i = 0; i < a.length; i++) if (val[i] && Math.abs(a[i]) > m) m = Math.abs(a[i]);
+    if (!STATE.autoScale) m = Math.max(Math.abs(STATE.colorMin), Math.abs(STATE.colorMax), 0.1);
+    return { min: -m, max: m, unit: 'mm', label: view === 'uz' ? 'Vertical real (modelo)' : 'Este–oeste real (modelo)' };
+  }
+  if (view === 'cE' || view === 'cN' || view === 'cU') return getColorScale('displacement');
   if (view === 'amplitude') return { min: 0, max: 1, unit: '', label: 'Amplitud' };
 
   if (view === 'unwrapped') {
@@ -674,32 +707,64 @@ function getColorScale(view) {
 }
 
 // ---------- 2D map ----------
+// Imagen base del mapa en caché: al mover el mouse solo se redibuja la cruz y la línea del perfil
+// (antes se recalculaban todos los píxeles, las barras de color y los paneles de otras pestañas).
+const MapCache = { off: null, scale: null };
+function tabVisible(name) { const p = document.querySelector(`[data-tab-panel="${name}"]`); return !p || !p.hidden; }
 function renderMap() {
   if (!STATE.data) return;
-  const { N, disp, unw, wrap, amp } = STATE.data;
   const canvas = dom.mapCanvas;
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  const img = ctx.createImageData(N, N);
+  if (!canvas) { renderExtraPanels(); return; }
+  const { N } = STATE.data;
   const view = STATE.view2d;
   const scale = getColorScale(view);
-
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      const idx = j * N + i;
-      const rgba = colorFor(view, idx, scale);
-      const p = idx * 4;
-      img.data[p] = rgba[0]; img.data[p + 1] = rgba[1]; img.data[p + 2] = rgba[2]; img.data[p + 3] = rgba[3];
-    }
-  }
-
-  const off = document.createElement('canvas');
+  const off = MapCache.off || document.createElement('canvas');
   off.width = N; off.height = N;
-  off.getContext('2d').putImageData(img, 0, 0);
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(N, N);
+  for (let idx = 0; idx < N * N; idx++) {
+    const rgba = colorFor(view, idx, scale);
+    const p = idx * 4;
+    img.data[p] = rgba[0]; img.data[p + 1] = rgba[1]; img.data[p + 2] = rgba[2]; img.data[p + 3] = rgba[3];
+  }
+  octx.putImageData(img, 0, 0);
+  MapCache.off = off; MapCache.scale = scale;
+  drawMapOverlay();
+  drawColorbar(view, scale);
+  updateMapText(view);
+  drawProfile();
+  if (tabVisible('los') || tabVisible('comparar')) renderExtraPanels();
+}
+
+// Línea de perfil A→B en coordenadas de la grilla (i, j). Por defecto: fila oeste–este que cruza el máximo.
+function profileLine() {
+  const N = STATE.data.N;
+  if (STATE.profileAB) return STATE.profileAB;
+  const j = profileRow();
+  return [[0, j], [N - 1, j]];
+}
+function drawMapOverlay() {
+  const canvas = dom.mapCanvas;
+  if (!canvas || !MapCache.off || !STATE.data) return;
+  const { N } = STATE.data;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(off, 0, 0, W, H);
+  ctx.drawImage(MapCache.off, 0, 0, W, H);
+  const sx = W / (N - 1), sy = H / (N - 1);
+  const [A, B] = profileLine();
+  ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,28,34,0.85)'; ctx.setLineDash(STATE.profileAB ? [] : [8, 6]);
+  ctx.beginPath(); ctx.moveTo(A[0] * sx, A[1] * sy); ctx.lineTo(B[0] * sx, B[1] * sy); ctx.stroke(); ctx.restore();
+  const pt = (q, t) => { ctx.beginPath(); ctx.arc(q[0] * sx, q[1] * sy, 11, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#141c22'; ctx.stroke(); ctx.fillStyle = '#141c22'; ctx.font = '700 15px "Noto Sans", "Segoe UI", Arial, sans-serif'; ctx.fillText(t, q[0] * sx - 5, q[1] * sy + 5); };
+  if (STATE.profileAB) { pt(A, 'A'); pt(B, 'B'); }
+  else { ctx.fillStyle = 'rgba(31,41,51,0.85)'; ctx.font = '600 20px "Noto Sans", "Segoe UI", Arial, sans-serif'; ctx.fillText('perfil · clic en 2 puntos para trazar otro', 10, Math.max(22, A[1] * sy - 8)); }
+  if (STATE.profilePending) pt(STATE.profilePending, 'A');
 
+  if (STATE.profilePending && STATE.hover) {
+    ctx.save(); ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,28,34,0.8)';
+    ctx.beginPath(); ctx.moveTo(STATE.profilePending[0] * sx, STATE.profilePending[1] * sy); ctx.lineTo(STATE.hover.i * sx, STATE.hover.j * sy); ctx.stroke(); ctx.restore();
+  }
   if (STATE.hover) {
     const hx = STATE.hover.i / (N - 1) * W;
     const hy = STATE.hover.j / (N - 1) * H;
@@ -713,17 +778,6 @@ function renderMap() {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
   }
 
-  if (!STATE.hover) {
-    const pj = profileRow();
-    const py = pj / (N - 1) * H;
-    ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(31,41,51,0.75)';
-    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke(); ctx.restore();
-    ctx.fillStyle = 'rgba(31,41,51,0.8)'; ctx.font = '600 20px "IBM Plex Sans", sans-serif';
-    ctx.fillText('perfil', 10, py - 8);
-  }
-  drawColorbar(view, scale);
-  updateMapText(view);
-  drawProfile();
 }
 
 function paintColorbar(canvas, view, scale, minEl, midEl, maxEl) {
@@ -747,7 +801,7 @@ function paintColorbar(canvas, view, scale, minEl, midEl, maxEl) {
   ctx.strokeRect(x0, y0, gradW, bh);
   const mid = (scale.min + scale.max) / 2;
   const unit = scale.unit ? ` ${scale.unit}` : '';
-  const digits = (view === 'displacement' || view === 'vertical') ? 0 : 2;
+  const digits = (view === 'displacement' || view === 'vertical' || view === 'uz' || view === 'ue') ? 0 : 2;
   if (minEl) minEl.textContent = `${fmt(scale.min, digits)}${unit}`;
   if (midEl) midEl.textContent = `${fmt(mid, digits)}${unit}`;
   if (maxEl) maxEl.textContent = `${fmt(scale.max, digits)}${unit}`;
@@ -763,7 +817,8 @@ function drawColorbar(view, scale) {
     if (view === 'wrapped') hint.textContent = 'Los colores ciclan cada 2π: un ciclo = una franja. Cuando el lila pasa a rojo se completa una franja y el ciclo vuelve a empezar. Convención: Δφ = 4π/λ · dLOS, dLOS > 0 = acercamiento al satélite.';
     else if (view === 'amplitude') hint.textContent = 'Más claro = mayor amplitud de retorno radar (contexto, no es desplazamiento).';
     else if (view === 'vertical') { const unit = scale.unit ? ` ${scale.unit}` : ''; hint.textContent = `dV estimado = dLOS/cos(θ), θ=${STATE.incidenceDeg}°. Escala: ${fmt(scale.min,0)}${unit} → ${fmt(scale.max,0)}${unit}. Supone movimiento puramente vertical.`; }
-    else { const unit = scale.unit ? ` ${scale.unit}` : ''; hint.textContent = `dLOS > 0 = acercamiento al satélite (rango disminuye). Escala: ${fmt(scale.min,0)}${unit} → ${fmt(scale.max,0)}${unit}.`; }
+    else if (view === 'uz' || view === 'ue') hint.textContent = `${scale.label}: ${fmt(scale.min,0)} mm → ${fmt(scale.max,0)} mm. Valor del modelo, no medido por InSAR.`;
+    else { const unit = scale.unit ? ` ${scale.unit}` : ''; hint.textContent = `dLOS > 0 = acercamiento al sat\u00e9lite (rango disminuye). Escala: ${fmt(scale.min,0)}${unit} a ${fmt(scale.max,0)}${unit}.`; }
   }
   const hint3 = byId('colorbar3d-hint');
   if (hint3) {
@@ -771,19 +826,200 @@ function drawColorbar(view, scale) {
   }
 }
 
+function renderGenericMap(canvas, view, scale) {
+  if (!canvas || !STATE.data) return;
+  const { N } = STATE.data;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const img = ctx.createImageData(N, N);
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const idx = j * N + i;
+      const rgba = colorFor(view, idx, scale);
+      const p = idx * 4;
+      img.data[p] = rgba[0]; img.data[p + 1] = rgba[1]; img.data[p + 2] = rgba[2]; img.data[p + 3] = rgba[3];
+    }
+  }
+  const off = document.createElement('canvas');
+  off.width = N; off.height = N;
+  off.getContext('2d').putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(off, 0, 0, W, H);
+}
+
+// Barra de color compacta con etiquetas dibujadas dentro del canvas
+function miniColorbar(canvas, view, scale) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const x0 = 6, w = W - 12, bh = Math.round(H * 0.42);
+  for (let x = 0; x < w; x++) {
+    const v = lerp(scale.min, scale.max, x / (w - 1));
+    const c = view === 'wrapped' ? wrapColor(v, 1) : divergingColor(v, scale.min, scale.max);
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(x0 + x, 2, 1, bh);
+  }
+  ctx.strokeStyle = 'rgba(31,41,51,0.25)'; ctx.strokeRect(x0, 2, w, bh);
+  const big = Math.max(Math.abs(scale.min), Math.abs(scale.max));
+  const dg = scale.unit === 'rad' ? 1 : (big >= 100 ? 0 : 1);
+  const u = scale.unit ? ' ' + scale.unit : '';
+  ctx.fillStyle = '#334155'; ctx.font = `${Math.round(H * 0.3)}px "Noto Sans", Arial, sans-serif`; ctx.textBaseline = 'top';
+  const y = bh + 6;
+  ctx.textAlign = 'left'; ctx.fillText(fmt(scale.min, dg) + u, x0, y);
+  ctx.textAlign = 'center'; ctx.fillText('0', x0 + w / 2, y);
+  ctx.textAlign = 'right'; ctx.fillText(fmt(scale.max, dg) + u, x0 + w, y);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+
+// Esquema de perfil: satélite, rayo LOS y vector de desplazamiento típico del ejemplo
+function drawLosGeometry() {
+  const c = byId('los-geom'); if (!c || !STATE.data) return;
+  const ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#e0f2fe'); sky.addColorStop(1, '#f8fafc');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  const gy = H * 0.78;
+  ctx.fillStyle = '#c9b18a'; ctx.fillRect(0, gy, W, H - gy);
+  const th = STATE.incidenceDeg * DEG;
+  const asc = STATE.orbit !== 'desc';
+  const P = [W * 0.5, gy];                         // punto observado
+  const dir = asc ? -1 : 1;                        // ascendente: el satélite está al oeste (izquierda)
+  const Ls = Math.min(W, H) * 0.62;
+  const S = [P[0] + dir * Ls * Math.sin(th), P[1] - Ls * Math.cos(th)];
+  // satélite
+  ctx.fillStyle = '#243b53'; ctx.fillRect(S[0] - 22, S[1] - 10, 44, 20);
+  ctx.fillRect(S[0] - 46, S[1] - 3, 22, 6); ctx.fillRect(S[0] + 24, S[1] - 3, 22, 6);
+  // rayo LOS
+  ctx.strokeStyle = '#0b7285'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(S[0], S[1] + 10); ctx.lineTo(P[0], P[1]); ctx.stroke(); ctx.setLineDash([]);
+  // vertical y ángulo
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[0], P[1] - Ls * 0.55); ctx.stroke();
+  ctx.beginPath(); ctx.arc(P[0], P[1], 46, -Math.PI / 2, -Math.PI / 2 + dir * th, dir < 0); ctx.stroke();
+  ctx.fillStyle = '#334155'; ctx.font = '600 20px "Noto Sans", Arial, sans-serif';
+  ctx.fillText(`θ = ${STATE.incidenceDeg}°`, P[0] + dir * 18 - (dir < 0 ? 70 : 0), P[1] - 58);
+  ctx.fillText(asc ? 'Satélite (órbita ascendente, mira al este)' : 'Satélite (órbita descendente, mira al oeste)', 12, 26);
+  ctx.fillStyle = '#5d4037'; ctx.font = '16px "Noto Sans", Arial, sans-serif';
+  ctx.fillText('oeste', 10, gy + 26); ctx.fillText('este', W - 48, gy + 26);
+  // vector de desplazamiento del punto de máximo |dLOS|
+  const D = STATE.data; let best = 0, bi = 0;
+  for (let i = 0; i < D.N * D.N; i++) if (D.valid[i] && Math.abs(D.disp[i]) > best) { best = Math.abs(D.disp[i]); bi = i; }
+  const ue = D.ue[bi], uz = D.uz[bi], mag = Math.hypot(ue, uz) || 1;
+  const sc = 110 / mag;
+  const arrow = (x0, y0, x1, y1, col, lw) => {
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 12 * Math.cos(a - 0.4), y1 - 12 * Math.sin(a - 0.4)); ctx.lineTo(x1 - 12 * Math.cos(a + 0.4), y1 - 12 * Math.sin(a + 0.4)); ctx.closePath(); ctx.fill();
+  };
+  arrow(P[0], P[1], P[0] + ue * sc, P[1], '#ea580c', 3);
+  arrow(P[0], P[1], P[0], P[1] - uz * sc, '#7c3aed', 3);
+  arrow(P[0], P[1], P[0] + ue * sc, P[1] - uz * sc, '#111827', 4);
+  const cap = byId('los-geom-caption');
+  if (cap) {
+    const lE = D.L[0], lU = D.L[2];
+    cap.textContent = `Punto de mayor |dLOS| del ejemplo: este–oeste ${fmt(ue, 0)} mm (naranjo), vertical ${fmt(uz, 0)} mm (morado), movimiento total en negro. ` +
+      `dLOS ≈ ${fmt(lE, 2)}·uE + ${fmt(lU, 2)}·uZ (+ aporte norte) = ${fmt(D.disp[bi], 0)} mm. ` +
+      (Math.abs(lE * ue) > Math.abs(lU * uz) ? 'Aquí pesa más el movimiento horizontal que el vertical.' : 'Aquí domina el movimiento vertical.');
+  }
+}
+
+function renderLosPanel() {
+  if (!STATE.data) return;
+  const view = 'displacement';
+  const scale = getColorScale(view);
+  renderGenericMap(dom.losCanvas, view, scale);
+  paintColorbar(dom.colorbarLos, view, scale, dom.cblMin, dom.cblMid, dom.cblMax);
+  if (dom.colorbarLosHint) {
+    const unit = scale.unit ? ` ${scale.unit}` : '';
+    dom.colorbarLosHint.textContent = `dLOS > 0 = acercamiento al satélite (rango disminuye). dLOS < 0 = alejamiento. Escala: ${fmt(scale.min,0)}${unit} a ${fmt(scale.max,0)}${unit}.`;
+  }
+  ['cE', 'cN', 'cU'].forEach(v => renderGenericMap(byId('los-' + v), v, scale));
+  miniColorbar(byId('los-parts-cb'), view, scale);
+  const L = STATE.data.L;
+  const setT = (id, t) => { const e = byId(id); if (e) e.textContent = t; };
+  setT('los-le', `${fmt(L[0], 2)} · uE`); setT('los-ln', `${fmt(L[1], 2)} · uN`); setT('los-lu', `${fmt(L[2], 2)} · uZ`);
+  setT('los-sum-caption', `Vector de línea de vista (Este, Norte, Arriba) = (${fmt(L[0],2)}, ${fmt(L[1],2)}, ${fmt(L[2],2)}). Cada mapa es un componente del movimiento real multiplicado por su peso; sumados píxel a píxel dan dLOS (más el ruido atmosférico). Los tres usan la misma barra de color que dLOS.`);
+  drawLosGeometry();
+  const ex = STATE.data.example;
+  if (dom.losPill) dom.losPill.textContent = ex.pill;
+  if (dom.losCaption) dom.losCaption.textContent = ex.caption + ` Órbita ${STATE.orbit==='desc' ? 'descendente':'ascendente'}, θ=${STATE.incidenceDeg}°, λ=${fmt(STATE.lambdaCm,2)} cm. Mapa ${STATE.data.extentKm}×${STATE.data.extentKm} km.`;
+}
+
+function renderCompare3D() {
+  const c = byId('cmp-3d');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!(ThreeView.ok && ThreeView.renderer && ThreeView.scene && ThreeView.camera)) {
+    ctx.fillStyle = '#64748b'; ctx.font = '16px sans-serif'; ctx.fillText('La vista 3D necesita conexión para cargar Three.js.', 20, 40);
+    return;
+  }
+  try {
+    // Render fuera de pantalla al tamaño de este panel (el canvas del laboratorio puede estar oculto y medir 0×0)
+    const r = ThreeView.renderer, cam = ThreeView.camera;
+    const prevSize = r.getSize(new THREE.Vector2()), prevAspect = cam.aspect;
+    r.setSize(c.width, c.height, false);
+    cam.aspect = c.width / c.height; cam.updateProjectionMatrix();
+    const t = ThreeView.target, rad = ThreeView.radius;
+    cam.position.set(t.x + rad * Math.sin(ThreeView.phi) * Math.cos(ThreeView.theta), t.y + rad * Math.cos(ThreeView.phi), t.z + rad * Math.sin(ThreeView.phi) * Math.sin(ThreeView.theta));
+    cam.lookAt(t);
+    r.render(ThreeView.scene, cam);
+    ctx.drawImage(r.domElement, 0, 0, c.width, c.height);
+    if (prevSize.x > 0 && prevSize.y > 0) { r.setSize(prevSize.x, prevSize.y, false); cam.aspect = prevAspect; cam.updateProjectionMatrix(); }
+    ThreeView.needsRender = true;
+  } catch (e) {
+    console.warn(e);
+    ctx.fillStyle = '#64748b'; ctx.font = '16px sans-serif'; ctx.fillText('No se pudo renderizar la vista 3D.', 20, 40);
+  }
+}
+
+function renderComparePanel() {
+  if (!STATE.data) return;
+  ['wrapped', 'unwrapped', 'displacement', 'vertical', 'uz', 'ue'].forEach(view => {
+    const sc = getColorScale(view);
+    const id = view === 'wrapped' ? 'cmp-wrapped' : view === 'unwrapped' ? 'cmp-unwrapped' : view === 'displacement' ? 'cmp-displacement' : 'cmp-' + (view === 'vertical' ? 'vertical' : view);
+    renderGenericMap(byId(id), view, sc);
+    miniColorbar(byId(id + '-cb'), view, sc);
+  });
+  renderCompare3D();
+  if (dom.compareCaption) {
+    const ex = STATE.data.example;
+    dom.compareCaption.textContent = `${ex.name}. Órbita ${STATE.orbit==='desc'?'descendente':'ascendente'}, θ=${STATE.incidenceDeg}°, λ=${fmt(STATE.lambdaCm,2)} cm. Todas las vistas salen del mismo modelo físico.`;
+  }
+  if (dom.compareExampleSelect && dom.compareExampleSelect.value !== STATE.example) {
+    dom.compareExampleSelect.value = STATE.example;
+  }
+}
+
+function renderSideCompare() {
+  if (!STATE.data) return;
+  const los = byId('side-los');
+  const vert = byId('side-vert');
+  if (los) renderGenericMap(los, 'displacement', getColorScale('displacement'));
+  if (vert) renderGenericMap(vert, 'vertical', getColorScale('vertical'));
+}
+
+function renderExtraPanels() {
+  renderLosPanel();
+  renderComparePanel();
+  renderSideCompare();
+}
+
 function updateMapText(view) {
   const ex = STATE.data.example;
-  const titles = { wrapped: 'Interferograma 2D (fase envuelta)', unwrapped: 'Fase desenvuelta 2D', displacement: 'Desplazamiento LOS 2D (dLOS)', vertical: 'Desplazamiento vertical estimado 2D (dV)', amplitude: 'Amplitud SAR (contexto)' };
-  dom.mapTitle.textContent = titles[view] || 'Mapa 2D';
-  dom.examplePill.textContent = ex.pill;
+  const titles = { uz: 'Vertical REAL del modelo 2D', ue: 'Este–oeste REAL del modelo 2D', wrapped: 'Interferograma 2D (fase envuelta)', unwrapped: 'Fase desenvuelta 2D', displacement: 'Desplazamiento LOS 2D (dLOS)', vertical: 'Desplazamiento vertical estimado 2D (dV)', amplitude: 'Amplitud SAR (contexto)' };
+  if (dom.mapTitle) dom.mapTitle.textContent = titles[view] || 'Mapa 2D';
+  if (dom.examplePill) dom.examplePill.textContent = ex.pill;
   let dir = '';
   if (view === 'displacement') dir = ' Convención: dLOS > 0 = acercamiento al satélite (rango disminuye). La barra de color muestra dLOS en mm.';
+  else if (view === 'uz') dir = ' Vertical REAL del modelo físico: lo que el suelo realmente subió (+) o bajó (−). Un solo interferograma no lo mide directamente; se obtiene combinando órbitas ascendente y descendente o con GNSS.';
+  else if (view === 'ue') dir = ' Movimiento este (+) / oeste (−) REAL del modelo. InSAR lo mezcla dentro de dLOS.';
   else if (view === 'vertical') dir = ` Convención: dV = dLOS/cos(θ), θ=${STATE.incidenceDeg}°. Supone movimiento puramente vertical; no es una medición vertical directa.`;
   else if (view === 'unwrapped') dir = ' Fase desenvuelta proporcional a dLOS (Δφ = 4π/λ · dLOS).';
-  else if (view === 'wrapped') dir = ' Fase envuelta en [−π, π]: los ciclos de color (franjas) representan cambios de fase de 2π.';
+  else if (view === 'wrapped') dir = ' Fase envuelta en [-π, π]: los ciclos de color (franjas) representan cambios de fase de 2π.';
   const geo = ` Mapa de ${STATE.data.extentKm} × ${STATE.data.extentKm} km, norte arriba. Órbita ${STATE.orbit === 'desc' ? 'descendente' : 'ascendente'}, θ = ${STATE.incidenceDeg}°, λ = ${fmt(STATE.lambdaCm,2)} cm.`;
-  const inv = STATE.invert ? ' ⚠ Signo INVERTIDO: lo que sube en el ejemplo original aquí baja (y viceversa).' : '';
-  dom.mapCaption.textContent = ex.caption + dir + geo + inv;
+  const inv = STATE.invert ? ' Signo INVERTIDO: lo que sube en el ejemplo original aquí baja (y viceversa).' : '';
+  if (dom.mapCaption) dom.mapCaption.textContent = ex.caption + dir + geo + inv;
 }
 
 
@@ -820,7 +1056,7 @@ function initThree() {
     ThreeView.target = new THREE.Vector3(0, 0, 0);
 
     // Mouse/touch orbit
-    const onDown = (e) => { ThreeView.dragging = true; ThreeView.lastX = e.clientX; ThreeView.lastY = e.clientY; canvas.setPointerCapture?.(e.pointerId); };
+    const onDown = (e) => { ThreeView.dragging = true; ThreeView.lastX = e.clientX; ThreeView.lastY = e.clientY; canvas.setPointerCapture(e.pointerId); };
     const onMove = (e) => {
       if (!ThreeView.dragging) return;
       const dx = e.clientX - ThreeView.lastX, dy = e.clientY - ThreeView.lastY;
@@ -877,7 +1113,14 @@ const DECOR_RGBA = [128, 132, 138, 255]; // sin coherencia: la fase es ruido, no
 function colorFor(view, idx, scale) {
   const { disp, unw, wrap, amp, valid } = STATE.data;
   if (view !== 'amplitude' && !valid[idx]) return SEA_RGBA;
-  if (view !== 'amplitude' && view !== 'wrapped' && STATE.data.decor[idx]) return DECOR_RGBA;
+  if (view !== 'amplitude' && view !== 'wrapped' && view !== 'uz' && view !== 'ue' && STATE.data.decor[idx]) return DECOR_RGBA;
+  if (view === 'uz') return divergingColor(STATE.data.uz[idx], scale.min, scale.max);
+  if (view === 'ue') return divergingColor(STATE.data.ue[idx], scale.min, scale.max);
+  if (view === 'cE' || view === 'cN' || view === 'cU') {
+    const D = STATE.data, L = D.L;
+    const v = view === 'cE' ? L[0] * D.ue[idx] : view === 'cN' ? L[1] * D.un[idx] : L[2] * D.uz[idx];
+    return divergingColor(v, scale.min, scale.max);
+  }
   if (view === 'wrapped') {
     const c = wrapColor(wrap[idx], 1);
     const a = 0.85 + 0.15 * amp[idx];
@@ -912,7 +1155,7 @@ void main() {
     c *= 0.62 + 0.38 * l;
   }
   if (uLines > 0.5 && vMask > 0.999) {
-    // Una curva de nivel por franja: dLOS = k·λ/2 − λ/4 (donde la fase envuelta salta de +π a −π)
+    // Una curva de nivel por franja: dLOS = k·λ/2 - λ/4 (donde la fase envuelta salta de +π a -π)
     float v = vV / uStep + 0.5;
     float d = abs(fract(v - 0.5) - 0.5) / max(fwidth(v), 1e-4);
     float line = 1.0 - min(d, 1.0);
@@ -1031,6 +1274,7 @@ function updateThreeMesh() {
     const c = colorFor(view, idx, scale);
     let h = 0;
     if (valid[idx]) h = mode === 'uz' ? uz[idx] * k : mode === 'topo' ? topo[idx] * k : (disp[idx] / cosI) * k;
+    else if (mode === 'uz') h = clamp(uz[idx] * k, -RELIEF_UNITS, RELIEF_UNITS); // fondo marino: se mueve (más que la costa), aunque InSAR no lo vea; se recorta para no tapar la tierra
     aH.setX(idx, h);
     aV.setX(idx, valid[idx] ? disp[idx] : 0);
     aM.setX(idx, valid[idx] && !STATE.data.decor[idx] ? 1 : 0);
@@ -1064,6 +1308,7 @@ function updateThreeMesh() {
     unwrapped: '3D: fase desenvuelta con la misma paleta y escala que el 2D.',
     displacement: '3D: dLOS con la misma paleta y escala que el 2D.',
     vertical: `3D: dV = dLOS/cos θ (θ=${STATE.incidenceDeg}°), misma paleta y escala que el 2D.`,
+    uz: '3D: coloreado con el desplazamiento vertical real del modelo (misma paleta y escala que el 2D).',
   };
   dom.threeCaption.textContent = (cap[view] || cap.unwrapped) + ' ' + heights[mode] + lines + sea;
 }
@@ -1098,7 +1343,6 @@ function play2Dto3D() {
 // ---------- Perfil: de la fase envuelta (2D) a la altura ----------
 function profileRow() {
   const N = STATE.data.N;
-  if (STATE.hover) return STATE.hover.j;
   if (STATE.profileJ != null) return STATE.profileJ;
   // por defecto: la fila que cruza el máximo |dLOS|
   let best = 0, bj = Math.floor(N / 2);
@@ -1111,15 +1355,21 @@ function drawProfile() {
   if (!cv || !STATE.data) return;
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const { N, disp, wrap, valid, uz } = STATE.data;
-  const j = profileRow();
-  const ok = (i) => valid[j * N + i] && !STATE.data.decor[j * N + i];
+  const { N: NG, disp, wrap, valid, uz } = STATE.data;
+  // Puntos del perfil A-B: P[k] = índice del píxel más cercano
+  const [PA, PB] = profileLine();
+  const segPx = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]);
+  const N = Math.max(2, Math.min(600, Math.round(segPx * 1.5) + 1));
+  const P = new Int32Array(N);
+  for (let k = 0; k < N; k++) { const t = k / (N - 1); P[k] = Math.round(PA[1] + (PB[1] - PA[1]) * t) * NG + Math.round(PA[0] + (PB[0] - PA[0]) * t); }
+  const lenKm = segPx / (NG - 1) * STATE.data.extentKm;
+  const ok = (i) => valid[P[i]] && !STATE.data.decor[P[i]];
   const cosI = Math.max(cosInc(), 0.2);
   const sV = getColorScale('vertical');
   const x0 = 64, x1 = W - 16, pw = x1 - x0;
   const X = (i) => x0 + (i / (N - 1)) * pw;
   ctx.clearRect(0, 0, W, H);
-  ctx.font = '13px "IBM Plex Sans", sans-serif';
+  ctx.font = '13px "Noto Sans", "Segoe UI", Arial, sans-serif';
 
   // Panel A: fase envuelta
   const aT = 26, aB = 150;
@@ -1128,29 +1378,29 @@ function drawProfile() {
   ctx.fillStyle = 'rgba(196,205,214,0.6)';
   for (let i = 0; i < N - 1; i++) if (!ok(i)) ctx.fillRect(X(i), aT, X(i+1) - X(i) + 0.6, bB0 - aT);
   const YA = (p) => aB - ((p + Math.PI) / (2 * Math.PI)) * (aB - aT);
-  ctx.fillStyle = '#1f2933'; ctx.fillText('① Fase envuelta a lo largo del perfil (lo que muestra el interferograma)', x0, 16);
+  ctx.fillStyle = '#1f2933'; ctx.fillText('1) Fase envuelta a lo largo del perfil (lo que muestra el interferograma)', x0, 16);
   ctx.strokeStyle = '#cbd2d9'; ctx.lineWidth = 1;
   [-Math.PI, 0, Math.PI].forEach(p => { ctx.beginPath(); ctx.moveTo(x0, YA(p)); ctx.lineTo(x1, YA(p)); ctx.stroke(); });
-  ctx.fillStyle = '#52606d'; ctx.fillText('+π', 30, YA(Math.PI) + 4); ctx.fillText('0', 40, YA(0) + 4); ctx.fillText('−π', 30, YA(-Math.PI) + 4);
+  ctx.fillStyle = '#52606d'; ctx.fillText('+π', 30, YA(Math.PI) + 4); ctx.fillText('0', 40, YA(0) + 4); ctx.fillText('-π', 30, YA(-Math.PI) + 4);
   // Saltos de franja
   const jumps = [];
-  for (let i = 1; i < N; i++) { if (!ok(i) || !ok(i-1)) continue; const d = wrap[j*N+i] - wrap[j*N+i-1]; if (Math.abs(d) > Math.PI) jumps.push(i); }
+  for (let i = 1; i < N; i++) { if (!ok(i) || !ok(i-1)) continue; const d = wrap[P[i]] - wrap[P[i-1]]; if (Math.abs(d) > Math.PI) jumps.push(i); }
   ctx.lineWidth = 3;
   for (let i = 1; i < N; i++) {
     if (jumps.includes(i) || !ok(i) || !ok(i-1)) continue;
-    const c = wrapColor(wrap[j*N+i], 1);
+    const c = wrapColor(wrap[P[i]], 1);
     ctx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-    ctx.beginPath(); ctx.moveTo(X(i-1), YA(wrap[j*N+i-1])); ctx.lineTo(X(i), YA(wrap[j*N+i])); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(i-1), YA(wrap[P[i-1]])); ctx.lineTo(X(i), YA(wrap[P[i]])); ctx.stroke();
   }
 
   // Panel B: desplazamiento vertical reconstruido (tras el unwrap)
   const bT = 196, bB = H - 26;
   const vmax = Math.max(Math.abs(sV.min), Math.abs(sV.max), 1);
   const YB = (v) => (bT + bB) / 2 - (v / vmax) * ((bB - bT) / 2);
-  ctx.fillStyle = '#1f2933'; ctx.fillText('② Tras el unwrap: desplazamiento vertical estimado dV (sube = alzamiento, baja = subsidencia)', x0, bT - 14);
+  ctx.fillStyle = '#1f2933'; ctx.fillText('2) Tras el unwrap: desplazamiento vertical estimado dV (sube = alzamiento, baja = subsidencia)', x0, bT - 14);
   for (let i = 0; i < N - 1; i++) {
     if (!ok(i)) continue;
-    const dv = disp[j*N+i] / cosI;
+    const dv = disp[P[i]] / cosI;
     const c = divergingColor(dv, sV.min, sV.max);
     ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
     const y = YB(dv), y0 = YB(0);
@@ -1158,14 +1408,14 @@ function drawProfile() {
   }
   ctx.strokeStyle = '#1f2933'; ctx.lineWidth = 1.6; ctx.beginPath();
   let pen = false;
-  for (let i = 0; i < N; i++) { if (!ok(i)) { pen = false; continue; } const y = YB(disp[j*N+i] / cosI); pen ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); pen = true; }
+  for (let i = 0; i < N; i++) { if (!ok(i)) { pen = false; continue; } const y = YB(disp[P[i]] / cosI); pen ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); pen = true; }
   ctx.stroke();
   // Vertical real del modelo (línea discontinua): muestra el error de suponer movimiento solo vertical
   ctx.strokeStyle = '#b42318'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); ctx.beginPath(); pen = false;
-  for (let i = 0; i < N; i++) { if (!ok(i)) { pen = false; continue; } const y = YB(clamp(uz[j*N+i], -vmax*1.05, vmax*1.05)); pen ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); pen = true; }
+  for (let i = 0; i < N; i++) { if (!ok(i)) { pen = false; continue; } const y = YB(clamp(uz[P[i]], -vmax*1.05, vmax*1.05)); pen ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); pen = true; }
   ctx.stroke(); ctx.setLineDash([]);
   // Eje de distancia en km
-  const E = STATE.data.extentKm;
+  const E = lenKm;
   ctx.fillStyle = '#52606d'; ctx.strokeStyle = '#9aa5b1'; ctx.lineWidth = 1;
   const stepKm = E <= 30 ? 5 : E <= 60 ? 10 : E <= 150 ? 25 : 50;
   for (let km = 0; km <= E + 1e-6; km += stepKm) {
@@ -1188,7 +1438,7 @@ function drawProfile() {
   const txt = byId('profile-caption');
   if (txt) {
     const fr = STATE.lambdaCm * 10 / 2;
-    txt.textContent = `Perfil oeste–este a ${fmt(STATE.data.extentKm/2 - j/(N-1)*STATE.data.extentKm,1)} km del centro (pasa el cursor sobre el mapa 2D para elegir otra fila). ${jumps.length ? '' : 'En esta fila la deformación no alcanza una franja completa, por eso la fase no salta (prueba subir la escala de deformación o elegir otra fila). '}Cuando la fase "sube y cae de golpe", cada caída brusca de +π a −π NO es un hundimiento, es el fin de una franja (la fase solo se mide entre −π y π). El unwrap suma 2π en cada salto y obtiene una curva continua; abajo se ve convertida en altura. ${jumps.length} saltos punteados = ${jumps.length} franjas cruzadas; cada franja equivale a ${fmt(fr,1)} mm en LOS ≈ ${fmt(fr/cosI,1)} mm en vertical. Los colores son los mismos de la barra de color. La línea roja discontinua es el desplazamiento vertical real del modelo: donde se separa del dV estimado, hay movimiento horizontal que InSAR (una sola geometría) confunde con vertical.`;
+    txt.textContent = `${STATE.profileAB ? `Perfil A→B de ${fmt(lenKm,1)} km.` : `Perfil oeste–este de ${fmt(lenKm,0)} km por la zona de mayor deformación.`} Haz clic en dos puntos del mapa 2D para trazar tu propio perfil (un nuevo clic empieza otro; el botón Perfil por defecto vuelve al inicial). ${jumps.length ? '' : 'En esta fila la deformación no alcanza una franja completa, por eso la fase no salta (prueba subir la escala de deformación o elegir otra fila). '}Cuando la fase "sube y cae de golpe", cada caída brusca de +π a -π NO es un hundimiento, es el fin de una franja (la fase solo se mide entre -π y π). El unwrap suma 2π en cada salto y obtiene una curva continua; abajo se ve convertida en altura. ${jumps.length} saltos punteados = ${jumps.length} franjas cruzadas; cada franja equivale a ${fmt(fr,1)} mm en LOS ≈ ${fmt(fr/cosI,1)} mm en vertical. Los colores son los mismos de la barra de color. La línea roja discontinua es el desplazamiento vertical real del modelo: donde se separa del dV estimado, hay movimiento horizontal que InSAR (una sola geometría) confunde con vertical.`;
   }
 }
 
@@ -1220,11 +1470,11 @@ function updateInspector(evt) {
   const j = clamp(Math.round((y / canvas.height) * (N - 1)), 0, N - 1);
   const idx = j * N + i;
   const w = STATE.data.wrap[idx], u = STATE.data.unw[idx], d = STATE.data.disp[idx];
-  const E = STATE.data.extentKm, xKm = -E/2 + i/(N-1)*E, yKm = E/2 - j/(N-1)*E;
+  const E = STATE.data.extentKm, xKm = (STATE.data.example.x0Km || 0) - E/2 + i/(N-1)*E, yKm = E/2 - j/(N-1)*E;
   const cosI = Math.max(cosInc(), 0.2);
   const dv = d / cosI;
-  STATE.hover = { i, j }; STATE.profileJ = j;
-  renderMap();
+  STATE.hover = { i, j };
+  if (!STATE._ovRaf) STATE._ovRaf = requestAnimationFrame(() => { STATE._ovRaf = 0; drawMapOverlay(); });
   dom.inspXy.textContent = `${fmt(xKm,1)}, ${fmt(yKm,1)} km`;
   const uzEl = byId('insp-uz');
   if (!STATE.data.valid[idx]) {
@@ -1252,7 +1502,7 @@ function updateInspector(evt) {
   dom.inspNote.textContent = note;
 }
 function clearInspector() {
-  STATE.hover = null; renderMap();
+  STATE.hover = null; drawMapOverlay();
   if (!dom.inspXy) return;
   dom.inspXy.textContent = '-'; dom.inspWrap.textContent = '-'; dom.inspUnw.textContent = '-'; dom.inspDisp.textContent = '-';
   if (dom.inspVert) dom.inspVert.textContent = '-';
@@ -1322,8 +1572,8 @@ function renderExampleCards() {
   Object.values(EXAMPLES).forEach(ex => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `example-card ${ex.id === STATE.example ? 'active' : ''} ${ex.id === 'real' ? 'real' : ''}`;
-    b.innerHTML = `<div class="etype">${ex.type}</div><h3>${ex.name.replace('Ficticio: ','').replace('Real simplificado: ','')}</h3><p>${ex.desc}</p>`;
+    b.className = `example-card ${ex.id === STATE.example ? 'active' : ''} ${ex.type === 'Real simplificado' ? 'real' : ''}`;
+    b.innerHTML = `<div class="etype">${ex.type}</div><h3>${ex.name.replace('Ficticio: ','').replace('Real simplificado: ','').replace('Didáctico: ','').replace('Personalizado: ','')}</h3><p>${ex.desc}</p>`;
     b.addEventListener('click', () => {
       dom.exampleSelect.value = ex.id;
       setExample(ex.id);
@@ -1337,13 +1587,21 @@ function renderExampleCards() {
 // ---------- Controls / state ----------
 function setExample(id) {
   STATE.example = id;
-  STATE.animT = 1;
-  STATE.profileJ = null; ThreeView.refMax = 0;
-  const newN = (EXAMPLES[id] && EXAMPLES[id].gridN) || 240;
+    STATE.animT = 1;
+  STATE.profileJ = null; STATE.profileAB = null; STATE.profilePending = null; ThreeView.refMax = 0;
+  const exd = EXAMPLES[id];
+  const newN = (exd && exd.gridN) || 240;
+  // En terremotos domina el movimiento horizontal: dV estimado deforma el relieve; se usa el vertical real
+  STATE.height3d = (exd && exd.height3d) || 'dv';
+  if (byId('height3d-select')) byId('height3d-select').value = STATE.height3d;
   const rebuild = newN !== STATE.gridN;
   STATE.gridN = newN;
-  // Cada ejemplo trae la longitud de onda del satélite con que se estudió (banda C o L)
-  const exd = EXAMPLES[id];
+  // Escala por defecto del ejemplo (didáctica: algunos casos reales tienen mucha franja)
+  STATE.scale = (exd && typeof exd.scale === 'number') ? exd.scale : 1.0;
+  STATE.invert = false;
+  if (dom.labScale) dom.labScale.value = Math.round(STATE.scale * 100);
+  const scn = byId('lab-scale-num'); if (scn) scn.value = Math.round(STATE.scale * 100);
+  if (byId('invert-chk')) byId('invert-chk').checked = false;
   if (exd && exd.lambdaCm) {
     STATE.lambdaCm = exd.lambdaCm;
     const v = Math.round(exd.lambdaCm * 10);
@@ -1355,18 +1613,21 @@ function setExample(id) {
   renderMap();
   if (rebuild) buildThreeMesh(); else updateThreeMesh();
   renderExampleCards();
+  if (window.VistaReal) window.VistaReal.cambiar(id);
   const ex = EXAMPLES[id];
-  dom.inspNote.textContent = `Ejemplo activo: ${ex.name}. ${ex.interp}`;
+  if (dom.inspNote) dom.inspNote.textContent = `Ejemplo activo: ${ex.name}. ${ex.interp}`;
+  if (dom.exampleSelect && dom.exampleSelect.value !== id) dom.exampleSelect.value = id;
+  if (dom.compareExampleSelect && dom.compareExampleSelect.value !== id) dom.compareExampleSelect.value = id;
 }
 
 function cosInc() { return Math.cos(STATE.incidenceDeg * Math.PI / 180); }
 function syncOutputs() {
-  dom.labLambdaOut.textContent = `${fmt(STATE.lambdaCm,2)} cm (${getBandName(STATE.lambdaCm)}) · 1 franja = ${fmt(STATE.lambdaCm*5,1)} mm LOS`;
+  if (dom.labLambdaOut) dom.labLambdaOut.textContent = `${fmt(STATE.lambdaCm,2)} cm (${getBandName(STATE.lambdaCm)}) · 1 franja = ${fmt(STATE.lambdaCm*5,1)} mm LOS`;
   const c = cosInc();
   if (dom.labIncOut) dom.labIncOut.textContent = `${STATE.incidenceDeg}° (cos θ = ${fmt(c,2)})`;
-  dom.labScaleOut.textContent = `${Math.round(STATE.scale*100)}%`;
-  dom.labNoiseOut.textContent = `${Math.round(STATE.noise*100)}%`;
-  dom.labFringeOut.textContent = `${Math.round(STATE.fringe*100)}%`;
+  if (dom.labScaleOut) dom.labScaleOut.textContent = `${Math.round(STATE.scale*100)}%`;
+  if (dom.labNoiseOut) dom.labNoiseOut.textContent = `${Math.round(STATE.noise*100)}%`;
+  if (dom.labFringeOut) dom.labFringeOut.textContent = `${Math.round(STATE.fringe*100)}%`;
 }
 
 function fullRefresh() {
@@ -1430,6 +1691,7 @@ function initTabs() {
     panels.forEach(p => { const on = p.dataset.tabPanel === name; p.classList.toggle('active', on); p.hidden = !on; });
     if (name === 'laboratorio') { resizeThree(); ThreeView.needsRender = true; }
     if (name === 'ondas') { drawWaves(); }
+    if (name === 'los' || name === 'comparar') { renderExtraPanels(); }
     location.hash = name;
   }
   tabs.forEach(t => t.addEventListener('click', () => activate(t.dataset.tab)));
@@ -1478,10 +1740,16 @@ function buildCustomExample() {
 
 function ensureCustomExample() {
   EXAMPLES.custom = buildCustomExample();
-  if (!Array.from(dom.exampleSelect.options).some(o => o.value === 'custom')) {
+  if (dom.exampleSelect && !Array.from(dom.exampleSelect.options).some(o => o.value === 'custom')) {
     const opt = document.createElement('option');
     opt.value = 'custom'; opt.textContent = 'Personalizado: tu ejemplo';
     dom.exampleSelect.appendChild(opt);
+  }
+  const cmpSel = byId('compare-example-select');
+  if (cmpSel && !Array.from(cmpSel.options).some(o => o.value === 'custom')) {
+    const opt2 = document.createElement('option');
+    opt2.value = 'custom'; opt2.textContent = 'Personalizado: tu ejemplo';
+    cmpSel.appendChild(opt2);
   }
 }
 
@@ -1497,7 +1765,9 @@ function bindDom() {
     'insp-xy','insp-wrap','insp-unw','insp-disp','insp-vert','insp-inc','insp-note',
     'example-cards','glossary-search','glossary-list','glossary-term','glossary-def','glossary-why',
     'palette-select','wrap-palette-select','auto-scale-chk','color-min','color-max','colorbar-hint',
-    'custom-type','custom-amp','custom-x','custom-y','custom-sigma','custom-az','custom-sign','apply-custom-btn'
+    'custom-type','custom-amp','custom-x','custom-y','custom-sigma','custom-az','custom-sign','apply-custom-btn',
+    'los-canvas','los-caption','los-title','los-pill','colorbar-los','cbl-min','cbl-mid','cbl-max','colorbar-los-hint',
+    'compare-example-select','compare-refresh-btn','compare-caption','cmp-wrapped','cmp-unwrapped','cmp-displacement','cmp-vertical'
   ];
   ids.forEach(id => { const el = byId(id); const key = id.replace(/-([a-z])/g, (_,c)=>c.toUpperCase()); dom[key] = el; });
   dom.quickTourBtn = byId('quick-tour-btn');
@@ -1509,7 +1779,7 @@ function bindDom() {
 function wireEvents() {
   if (dom.quickTourBtn) dom.quickTourBtn.addEventListener('click', () => {
     const t = document.querySelector('[data-tab="ondas"]');
-    if (t) t.click(); else document.getElementById('conceptos')?.scrollIntoView({ behavior: 'smooth' });
+    if (t) t.click(); else document.getElementById('conceptos').scrollIntoView({ behavior: 'smooth' });
   });
 
   function bindRangeNumber(rangeId, numId, onChange) {
@@ -1525,10 +1795,10 @@ function wireEvents() {
   bindRangeNumber('wave-amp','wave-amp-num', () => { setWaveReading(); drawWaves(); });
   bindRangeNumber('wave-shift','wave-shift-num', () => { setWaveReading(); drawWaves(); });
 
-  dom.exampleSelect.addEventListener('change', e => setExample(e.target.value));
+  dom.exampleSelect && dom.exampleSelect.addEventListener('change', e => setExample(e.target.value));
   const sync3DView = () => { /* views are independent */ };
-  dom.view2dSelect.addEventListener('change', e => { STATE.view2d = e.target.value; STATE.view3d = (e.target.value==='amplitude'?'displacement':e.target.value); if(dom.view3dSelect) dom.view3dSelect.value=STATE.view3d; renderMap(); updateThreeMesh(); });
-  dom.view3dSelect.addEventListener('change', e => { STATE.view3d = e.target.value; STATE.view2d = e.target.value; if(dom.view2dSelect) dom.view2dSelect.value=e.target.value; renderMap(); updateThreeMesh(); });
+  dom.view2dSelect && dom.view2dSelect.addEventListener('change', e => { STATE.view2d = e.target.value; STATE.view3d = (e.target.value==='amplitude' ? 'displacement':e.target.value); if(dom.view3dSelect) dom.view3dSelect.value=STATE.view3d; renderMap(); updateThreeMesh(); });
+  dom.view3dSelect && dom.view3dSelect.addEventListener('change', e => { STATE.view3d = e.target.value; STATE.view2d = e.target.value; if(dom.view2dSelect) dom.view2dSelect.value=e.target.value; renderMap(); updateThreeMesh(); });
 
   bindRangeNumber('lab-lambda','lab-lambda-num', () => { STATE.lambdaCm = Number(dom.labLambda.value) / 10; fullRefresh(); });
   bindRangeNumber('lab-inc','lab-inc-num', () => { STATE.incidenceDeg = Number(byId('lab-inc').value); fullRefresh(); });
@@ -1557,19 +1827,28 @@ function wireEvents() {
   const sc = byId('shade-chk');
   if (sc) sc.addEventListener('change', () => { ThreeView.shade = sc.checked; updateThreeMesh(); });
 
-  dom.resetBtn.addEventListener('click', resetAll);
-  dom.animateBtn.addEventListener('click', () => {
+  dom.resetBtn && dom.resetBtn.addEventListener('click', resetAll);
+  dom.animateBtn && dom.animateBtn.addEventListener('click', () => {
     STATE.anim = !STATE.anim;
     dom.animateBtn.textContent = STATE.anim ? 'Pausar animación' : 'Animar deformación';
     if (!STATE.anim) { STATE.animT = 1; fullRefresh(); }
   });
 
-  dom.mapCanvas.addEventListener('mousemove', updateInspector);
-  dom.mapCanvas.addEventListener('mouseleave', clearInspector);
-  dom.mapCanvas.addEventListener('click', updateInspector);
-  dom.mapCanvas.addEventListener('touchmove', (e) => { if (e.touches[0]) { updateInspector(e.touches[0]); e.preventDefault(); } }, { passive: false });
+  if (dom.mapCanvas) dom.mapCanvas.addEventListener('mousemove', updateInspector);
+  if (dom.mapCanvas) dom.mapCanvas.addEventListener('mouseleave', clearInspector);
+  if (dom.mapCanvas) dom.mapCanvas.addEventListener('click', (e) => {
+    updateInspector(e);
+    if (!STATE.hover) return;
+    const q = [STATE.hover.i, STATE.hover.j];
+    if (!STATE.profilePending) { STATE.profilePending = q; }
+    else { STATE.profileAB = [STATE.profilePending, q]; STATE.profilePending = null; drawProfile(); }
+    drawMapOverlay();
+  });
+  const pr = byId('profile-reset-btn');
+  if (pr) pr.addEventListener('click', () => { STATE.profileAB = null; STATE.profilePending = null; drawMapOverlay(); drawProfile(); });
+  if (dom.mapCanvas) dom.mapCanvas.addEventListener('touchmove', (e) => { if (e.touches[0]) { updateInspector(e.touches[0]); e.preventDefault(); } }, { passive: false });
 
-  dom.glossarySearch.addEventListener('input', e => renderGlossary(e.target.value));
+  dom.glossarySearch && dom.glossarySearch.addEventListener('input', e => renderGlossary(e.target.value));
 
   const bindOut = (id, outId) => { const el=byId(id), out=byId(outId); if(!el||!out) return; const u=()=>out.textContent=el.value; el.addEventListener('input',u); u(); };
   bindOut('custom-amp','custom-amp-out'); bindOut('custom-x','custom-x-out'); bindOut('custom-y','custom-y-out'); bindOut('custom-sigma','custom-sigma-out'); bindOut('custom-az','custom-az-out');
@@ -1579,13 +1858,13 @@ function wireEvents() {
   bindRangeNumber('custom-sigma','custom-sigma-num');
   bindRangeNumber('custom-az','custom-az-num');
   if (dom.applyCustomBtn) dom.applyCustomBtn.addEventListener('click', () => {
-    STATE.custom.type = dom.customType?.value || 'gaussian';
-    STATE.custom.amp = Number(dom.customAmp?.value || 25);
-    STATE.custom.x = Number(dom.customX?.value || 50);
-    STATE.custom.y = Number(dom.customY?.value || 50);
-    STATE.custom.sigma = Number(dom.customSigma?.value || 15);
-    STATE.custom.az = Number(dom.customAz?.value || 0);
-    STATE.custom.sign = Number(dom.customSign?.value || 1);
+    STATE.custom.type = dom.customType.value || 'gaussian';
+    STATE.custom.amp = Number(dom.customAmp.value || 25);
+    STATE.custom.x = Number(dom.customX.value || 50);
+    STATE.custom.y = Number(dom.customY.value || 50);
+    STATE.custom.sigma = Number(dom.customSigma.value || 15);
+    STATE.custom.az = Number(dom.customAz.value || 0);
+    STATE.custom.sign = Number(dom.customSign.value || 1);
     ensureCustomExample();
     dom.exampleSelect.value = 'custom';
     setExample('custom');
@@ -1599,20 +1878,33 @@ function wireEvents() {
 function init() {
   bindDom();
   initTabs();
-  ensureCustomExample();
-  renderConcepts();
-  renderGlossary();
-  renderExampleCards();
-  setWaveReading();
-  drawWaves();
-  syncOutputs();
-  setExample('volcano');
+  try { ensureCustomExample(); } catch(e){ console.warn(e); }
+  try { renderConcepts(); } catch(e){ console.warn(e); }
+  try { renderGlossary(); } catch(e){ console.warn(e); }
+  try { renderExampleCards(); } catch(e){ console.warn(e); }
+  try { setWaveReading(); drawWaves(); } catch(e){ console.warn(e); }
+  try { syncOutputs(); } catch(e){ console.warn(e); }
+  const cmpSel = byId('compare-example-select');
+  if (cmpSel) {
+    cmpSel.innerHTML = '';
+    Object.values(EXAMPLES).forEach(ex => {
+      const opt = document.createElement('option');
+      opt.value = ex.id; opt.textContent = ex.name;
+      cmpSel.appendChild(opt);
+    });
+    cmpSel.addEventListener('change', e => { try{ setExample(e.target.value); }catch(err){console.warn(err);} renderExtraPanels(); });
+  }
+  const cmpBtn = byId('compare-refresh-btn');
+  if (cmpBtn) cmpBtn.addEventListener('click', () => { try{ renderExtraPanels(); }catch(e){console.warn(e);} });
+  try { setExample('volcano'); } catch(e){ console.warn('setExample', e); }
   STATE.view3d = (STATE.view2d === 'amplitude') ? 'displacement' : STATE.view2d;
   if (dom.view3dSelect) dom.view3dSelect.value = STATE.view3d;
   if (dom.view2dSelect) dom.view2dSelect.value = STATE.view2d;
-  initThree();
-  wireEvents();
-  renderMap(); updateThreeMesh();
+  try { initThree(); } catch(e){ console.warn('initThree', e); }
+  try { wireEvents(); } catch(e){ console.warn('wireEvents', e); }
+  try { renderMap(); } catch(e){ console.warn(e); }
+  try { updateThreeMesh(); } catch(e){ console.warn(e); }
+  try { renderExtraPanels(); } catch(e){ console.warn(e); }
   requestAnimationFrame(animationTick);
 }
 

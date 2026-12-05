@@ -29,6 +29,57 @@ Aplicación web estática e interactiva para aprender los conceptos básicos de 
 - Ruido atmosférico: turbulento (fractal) + estratificado (proporcional a la altura del terreno).
 - La vista 3D es un bloque diagrama: la altura puede ser el dV estimado desde InSAR, el vertical real del modelo o la topografía (DEM sintético) con los colores drapeados.
 
+## Carpetas
+
+```
+index.html                    la app (abrir con doble clic)
+css/styles.css                estilos
+js/app.js                     laboratorio, ejemplos y pestañas
+js/datos-reales.js            pestaña "Datos reales"
+js/lib/geotiff.js             lector de GeoTIFF (para abrir archivos propios)
+datos-reales/catalogo.js      LISTA EDITABLE de ejemplos reales (textos, preguntas, fotos)
+datos-reales/interferogramas/ datos de cada ejemplo (<id>.js)
+datos-reales/imagenes/        imagen satelital en color real de cada ejemplo (<id>.sat.js)
+herramientas/                 scripts de Python para crear ejemplos nuevos
+_archivo/                     respaldos y archivos temporales (la app no los usa)
+```
+
+## Pestaña "Datos reales" (Sentinel-1, COMET-LiCSAR)
+
+Interferogramas reales, no modelos. Casos chilenos incluidos: Laguna del Maule en 1 año (dos órbitas, vertical y este-oeste reales), en 12 días (la atmósfera domina) y en 2 años (el desenrollado falla); Atacama 2026 (atmósfera que imita deformación); y volcanes del sur (el bosque borra la coherencia). Además hay sismos de otros países.
+
+Todo lo que hay que tocar para personalizarla:
+
+| Quiero... | Dónde |
+|---|---|
+| Cambiar textos, preguntas, orden, vista inicial, perfil o referencia de un ejemplo | `datos-reales/catalogo.js` (comentado en español) |
+| Ocultar un ejemplo | en `catalogo.js`, agrega `oculto: true` a su bloque |
+| Partir con máscara de coherencia | en `catalogo.js`, agrega `umbralCc: 0.3` (0 a 0.9) |
+| Agregar la imagen satelital en color real de un ejemplo | `python herramientas/imagen_satelital.py --id <id>` (crea `datos-reales/imagenes/<id>.sat.js`; necesita `pip install numpy pillow`) |
+| Agregar fotos de terreno | campo `fotos` en `catalogo.js`; `python herramientas/foto_wikimedia.py "File:..."` busca fotos libres en Wikimedia Commons y arma las líneas con autor y licencia |
+| Agregar un ejemplo nuevo | `python herramientas/preparar_licsar.py ...` y copiar la plantilla que imprime a `catalogo.js` |
+| Mirar un archivo sin agregarlo | botón **Abrir GeoTIFF de LiCSAR** (o arrastrar `.geo.unw.tif`, y opcionalmente `.geo.cc.tif` y `.geo.hgt.tif`) |
+| Cambiar cómo se dibuja | `js/datos-reales.js` (independiente de `js/app.js`) |
+
+Ejemplo para agregar un interferograma (necesita Python con `pip install numpy tifffile`):
+
+```
+python herramientas/preparar_licsar.py --id maule2024 --frame 083D_12636_131313 \
+  --par 20240304_20250311 --lat -36.40 -35.70 --lon -70.95 -70.05 \
+  --titulo "Laguna del Maule: alzamiento volcánico"
+```
+
+Dónde buscar frames y fechas: portal COMET-LiCS (https://comet.nerc.ac.uk/comet-lics-portal/) y la lista de sismos de COMET (https://comet.nerc.ac.uk/earthquakes/). Los pares recientes están en `gws-access.jasmin.ac.uk`; los antiguos (por ejemplo Illapel 2015) solo en el archivo CEDA (`dap.ceda.ac.uk`).
+
+Opciones del script: `--frame2/--par2` agrega la otra órbita y calcula **vertical y este-oeste reales** (como en Laguna del Maule); `--auto` recorta los bordes sin datos; `--ref lat lon` fija el punto cero.
+
+Panel desplegable **Cómo se ve en la realidad**: muestra la vista actual junto a la imagen satelital (Sentinel-2 cloudless de EOX, mismo recuadro, con el perfil y los marcadores) y las fotos de terreno. También hay una vista "Imagen satelital (color real)", que se puede ver en 3D, y un control para mezclar el interferograma con la imagen. Las imágenes satelitales funcionan sin internet; las fotos de Wikimedia se cargan desde internet (o se descargan con `--descargar`). Licencias: Sentinel-2 cloudless, CC BY-NC-SA 4.0 (uso educativo, citando a EOX); cada foto indica su autor y licencia.
+
+En la pestaña también se puede **ajustar un modelo de Mogi** (centro, profundidad, ΔV) y ver el residuo datos − modelo.
+
+Convención de signo (igual que LiCSBAS): dLOS = −fase·λ/4π; positivo = el suelo se acercó al satélite.
+Datos: COMET-LiCSAR, contiene datos Copernicus Sentinel-1 modificados (ESA), licencia CC-BY 4.0. `js/lib/geotiff.js`: geotiff.js (MIT).
+
 ## Cómo usar
 
 1. Abre `index.html` en un navegador moderno.
@@ -38,7 +89,7 @@ Aplicación web estática e interactiva para aprender los conceptos básicos de 
 
 ## Publicar en GitHub Pages
 
-1. Sube estos archivos a un repositorio de GitHub (`index.html`, `styles.css`, `app.js`, `README.md`, `.nojekyll`).
+1. Sube estos archivos a un repositorio de GitHub (`index.html`, `README.md`, `.nojekyll` y las carpetas `css/`, `js/`, `datos-reales/`; `herramientas/` es opcional y `_archivo/` no es necesaria).
 2. En GitHub, ve a **Settings > Pages**.
 3. En **Build and deployment**, selecciona **Deploy from a branch**.
 4. Elige la rama (por ejemplo `main`) y la carpeta `/ (root)`.

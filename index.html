@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Laboratorio InSar Didáctico</title>
+  <title>Laboratorio InSAR Didáctico</title>
   <meta name="description" content="Aplicación interactiva para visualizar e interpretar InSAR: ondas, fase, interferogramas, unwrap 2D y 3D con ejemplos ficticios y reales.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261203e">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261205l">
 </head>
 <body>
   <div class="bg-orbit"></div>
@@ -24,7 +24,11 @@
       <button class="tab-btn active" data-tab="inicio" aria-selected="true">Inicio</button>
       <button class="tab-btn" data-tab="ondas" aria-selected="false">Ondas</button>
       <button class="tab-btn" data-tab="laboratorio" aria-selected="false">Laboratorio 2D/3D</button>
+      <button class="tab-btn" data-tab="los" aria-selected="false">Vista LOS</button>
+      <button class="tab-btn" data-tab="comparar" aria-selected="false">Comparar vistas</button>
+      <button class="tab-btn" data-tab="reales" aria-selected="false">Datos reales</button>
       <button class="tab-btn" data-tab="crear" aria-selected="false">Crea tu ejemplo</button>
+      <button class="tab-btn" data-tab="metodos" aria-selected="false">Métodos y fuentes</button>
       <button class="tab-btn" data-tab="glosario" aria-selected="false">Glosario</button>
     </nav>
   </header>
@@ -143,14 +147,15 @@
             <p id="wave-reading">Un desplazamiento LOS de 8 mm (acercamiento) cambia la fase porque la onda recorre ida y vuelta.</p>
           </div>
         </div>
-        <div class="card">
-          <h3>¿Qué debes observar?</h3>
-          <div class="rules" style="grid-template-columns:1fr 1fr;">
-            <div class="rule"><strong>Más desplazamiento</strong><p>La onda roja se corre más respecto a la azul. Δφ aumenta.</p></div>
-            <div class="rule"><strong>Mayor longitud de onda</strong><p>La misma deformación produce un cambio de fase menor. Bandas L/P son menos sensibles a pequeños cambios que C/X.</p></div>
-            <div class="rule"><strong>Fase envuelta</strong><p>Si Δφ pasa de 2π, el interferograma "da la vuelta" y aparece una nueva franja.</p></div>
-            <div class="rule"><strong>Ida y vuelta</strong><p>Por eso el factor es 4π: el radar mide el cambio en el camino de ida y regreso.</p></div>
+                <div class="card" style="margin-top:.8rem">
+          <div class="map-header"><h3>LOS vs Vertical (lado a lado)</h3><span class="pill">misma escala de color</span></div>
+          <div class="side-compare">
+            <div class="mini"><p class="caption" style="margin:0 0 .35rem"><strong>dLOS</strong> (línea de vista)</p><canvas id="side-los" width="420" height="420"></canvas></div>
+            <div class="mini"><p class="caption" style="margin:0 0 .35rem"><strong>dV estimado</strong> (dLOS/cos θ)</p><canvas id="side-vert" width="420" height="420"></canvas></div>
           </div>
+          <details class="cmp-explain" style="margin-top:.6rem"><summary>Qué estás viendo</summary><p><strong>dLOS</strong> es lo que el satélite mide realmente: cambio de distancia en la dirección oblicua. <strong>dV estimado</strong> convierte ese valor a vertical asumiendo que todo el movimiento fue vertical (dV = dLOS/cos(θ)). Si hay movimiento horizontal, dV estimado no representa la verdad del terreno.</p></details>
+        </div>
+
         </div>
       </div>
     </section>
@@ -197,18 +202,17 @@
           <label class="control"><span>Vista 2D</span>
             <select id="view2d-select">
               <option value="wrapped" selected>Fase envuelta (interferograma)</option>
-              <option value="unwrapped">Fase desenvuelta</option>
-              <option value="displacement">Desplazamiento LOS (dLOS)</option>
-              <option value="vertical">Desplazamiento vertical estimado (dV) — alzamiento/subsidencia</option>
+              <option value="displacement">Desplazamiento LOS (dLOS = fase desenvuelta × λ/4π)</option>
+              <option value="uz">Vertical REAL del modelo (lo que InSAR no ve directo)</option>
+              <option value="ue">Este–oeste REAL del modelo</option>
               <option value="amplitude">Imagen de amplitud (contexto)</option>
             </select>
           </label>
           <label class="control"><span>Vista 3D</span>
             <select id="view3d-select">
               <option value="wrapped" selected>Interferograma sobre el relieve deformado</option>
-              <option value="unwrapped">Relieve coloreado con la fase desenvuelta</option>
               <option value="displacement">Relieve coloreado con dLOS</option>
-              <option value="vertical">Alzamiento vertical (dV) — relieve</option>
+              <option value="uz">Relieve coloreado con el vertical real</option>
             </select>
           </label>
           <div class="control-group" style="gap:.45rem">
@@ -264,7 +268,7 @@
               <div><span class="k">dLOS</span><span id="insp-disp">-</span></div>
               <div><span class="k">dV estimado</span><span id="insp-vert">-</span></div>
               <div><span class="k">Vertical real</span><span id="insp-uz">-</span></div>
-              <div><span class="k">?</span><span id="insp-inc">39?</span></div>
+              <div><span class="k">θ</span><span id="insp-inc">39°</span></div>
             </div>
             <p class="inspect-note" id="insp-note">Convención: Δφ = 4π/λ · dLOS, con dLOS &gt; 0 cuando el suelo se acerca al satélite (rango disminuye). dV estimado = dLOS / cos(θ), suponiendo movimiento puramente vertical.</p>
           </div>
@@ -274,6 +278,7 @@
           <div class="card canvas-card">
             <div class="card-head">
               <h3 id="map-title">Mapa 2D</h3>
+              <button type="button" class="btn ghost small" id="lab-real-btn" aria-pressed="false">🛰 Ver zona real</button>
               <div class="pill" id="example-pill">Ficticio</div>
             </div>
             <canvas id="map-canvas" width="720" height="720" aria-label="Mapa InSAR 2D"></canvas>
@@ -283,6 +288,17 @@
               <p class="caption" id="colorbar-hint">La barra de color indica el valor representado por cada color.</p>
             </div>
             <p class="caption" id="map-caption"></p>
+          </div>
+
+          <div class="card canvas-card" id="lab-real-card" hidden>
+            <div class="card-head">
+              <h3>Cómo se ve en la realidad (satélite, color real)</h3>
+              <div class="pill" id="lab-real-pill"></div>
+              <button type="button" class="btn ghost small" id="lab-real-cerrar">Ocultar</button>
+            </div>
+            <canvas id="lab-real-canvas" class="lab-real-canvas"></canvas>
+            <p class="caption" id="lab-real-msg"></p>
+            <p class="real-src" id="lab-real-credito"></p>
           </div>
 
           <div class="card canvas-card">
@@ -318,6 +334,7 @@
           <div class="card canvas-card">
             <div class="card-head">
               <h3>Perfil: de las franjas a las alturas</h3>
+              <button type="button" class="btn ghost small" id="profile-reset-btn">Perfil por defecto</button>
               <div class="pill">Unwrap paso a paso</div>
             </div>
             <canvas id="profile-canvas" width="900" height="400" aria-label="Perfil de fase envuelta y desplazamiento vertical"></canvas>
@@ -340,7 +357,7 @@
           <h3>Parámetros del ejemplo</h3>
           <label class="control"><span>Tipo de patrón</span>
             <select id="custom-type">
-              <option value="gaussian">Uplift / domo (gaussiano)</option>
+              <option value="gaussian">Alzamiento / domo (gaussiano)</option>
               <option value="subsidence">Subsidencia (cuenca)</option>
               <option value="fault">Falla (escalón)</option>
               <option value="ridge">Franja lineal / dique</option>
@@ -376,6 +393,258 @@
       </div>
     </section>
 
+
+    <!-- VISTA LOS -->
+    <section class="panel tab-panel" data-tab-panel="los" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Línea de vista del satélite</p>
+        <h2>Vista LOS (dLOS): qué mide realmente el radar</h2>
+        <p>El satélite no mira hacia abajo: mira de lado, inclinado un ángulo θ. Por eso mide una mezcla del movimiento vertical y del horizontal. Abajo ves el mapa dLOS y cómo se arma sumando tres aportes.</p>
+      </div>
+      <div class="los-layout">
+        <div class="card canvas-card">
+          <div class="map-header"><h3 id="los-title">Desplazamiento LOS 2D (dLOS)</h3><span class="pill" id="los-pill">Ejemplo</span></div>
+          <canvas id="los-canvas" width="900" height="900" aria-label="Mapa LOS"></canvas>
+          <div class="colorbar-wrap">
+            <canvas id="colorbar-los" width="720" height="54" aria-label="Barra de color LOS"></canvas>
+            <div class="colorbar-labels"><span id="cbl-min">-</span><span id="cbl-mid">0</span><span id="cbl-max">-</span></div>
+            <p class="caption" id="colorbar-los-hint"></p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Geometría de observación</h3>
+          <canvas id="los-geom" width="640" height="420" aria-label="Esquema de la línea de vista"></canvas>
+          <p class="caption" id="los-geom-caption"></p>
+          <div class="rules" style="grid-template-columns:1fr;margin-top:.6rem">
+            <div class="rule"><strong>Convención</strong><p><code>dLOS &gt; 0</code> = el suelo se acerca al satélite (rango disminuye). <code>dLOS &lt; 0</code> = se aleja. Fase: <code>Δφ = 4π/λ · dLOS</code>.</p></div>
+            <div class="rule"><strong>Por qué el patrón no es simétrico</strong><p>Un domo que sube también se abre hacia los lados. El flanco que se mueve hacia el satélite suma acercamiento; el otro flanco lo resta. Por eso el máximo de dLOS se corre hacia el satélite.</p></div>
+          </div>
+          <button class="btn ghost" type="button" onclick="document.querySelector('[data-tab=\'laboratorio\']').click()">Ir al laboratorio completo</button>
+        </div>
+      </div>
+      <div class="section-head" style="margin-top:1.2rem">
+        <h2 style="font-size:1.25rem">dLOS = aporte Este + aporte Norte + aporte Vertical</h2>
+        <p id="los-sum-caption">Los tres mapas usan la misma barra de color que dLOS. Si los sumas píxel a píxel obtienes el mapa de arriba.</p>
+      </div>
+      <div class="los-parts">
+        <div class="card canvas-card"><div class="map-header"><h3>Aporte Este–oeste</h3><span class="pill" id="los-le">lE·uE</span></div><canvas id="los-cE" width="420" height="420"></canvas></div>
+        <div class="card canvas-card"><div class="map-header"><h3>Aporte Norte–sur</h3><span class="pill" id="los-ln">lN·uN</span></div><canvas id="los-cN" width="420" height="420"></canvas></div>
+        <div class="card canvas-card"><div class="map-header"><h3>Aporte Vertical</h3><span class="pill" id="los-lu">lU·uZ</span></div><canvas id="los-cU" width="420" height="420"></canvas></div>
+      </div>
+      <canvas class="mini-cb" id="los-parts-cb" width="900" height="46" style="max-width:900px;margin:.4rem auto 0;display:block"></canvas>
+      <p class="caption" id="los-caption"></p>
+    </section>
+
+    <!-- COMPARAR VISTAS -->
+    <section class="panel tab-panel" data-tab-panel="comparar" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Varias vistas al mismo tiempo</p>
+        <h2>Comparar vistas simultáneas</h2>
+        <p>El mismo ejemplo en distintos productos. Fíjate en las barras de color: la fase desenvuelta, dLOS y dV estimado tienen <strong>el mismo dibujo</strong> porque son la misma medición multiplicada por una constante (4π/λ y 1/cos θ); solo cambian los números y las unidades. Lo que InSAR <em>no</em> ve directamente es el movimiento real: compáralo con los dos últimos mapas.</p>
+      </div>
+      <div class="button-row" style="margin-bottom:1rem">
+        <select id="compare-example-select" class="compare-select"></select>
+        <button class="btn ghost small" type="button" id="compare-refresh-btn">Actualizar</button>
+      </div>
+      <div class="compare-grid">
+        <div class="card canvas-card">
+          <div class="map-header"><h3>1 · Fase envuelta</h3></div>
+          <canvas id="cmp-wrapped" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-wrapped-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>Lo que entrega el interferograma: fase entre −π y π. Cada vuelta de colores (franja) es un cambio de 2π, es decir λ/2 de dLOS.</p></details>
+        </div>
+        <div class="card canvas-card" hidden>
+          <div class="map-header"><h3>Fase desenvuelta (rad)</h3></div>
+          <canvas id="cmp-unwrapped" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-unwrapped-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>La misma fase sin saltos de 2π. Mismo dibujo que dLOS: Δφ = 4π/λ · dLOS. Solo cambia la unidad (radianes).</p></details>
+        </div>
+        <div class="card canvas-card">
+          <div class="map-header"><h3>2 · dLOS (mm) = fase desenvuelta</h3></div>
+          <canvas id="cmp-displacement" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-displacement-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>La fase sin saltos de 2π, convertida a milímetros en la línea de vista: dLOS = λ/(4π) · Δφ. Es lo que InSAR mide. La fase desenvuelta (radianes) y el "dV estimado" (dLOS/cos θ) dan exactamente el mismo dibujo con otros números, por eso no se muestran aparte; sus valores aparecen al pasar el mouse.</p></details>
+        </div>
+        <div class="card canvas-card" hidden>
+          <div class="map-header"><h3>dV estimado (mm)</h3></div>
+          <canvas id="cmp-vertical" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-vertical-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>dLOS/cos θ: suponer que todo el movimiento fue vertical. Mismo dibujo que dLOS, números un poco mayores. Si hubo movimiento horizontal, está mal.</p></details>
+        </div>
+        <div class="card canvas-card">
+          <div class="map-header"><h3>3 · Vertical REAL del modelo (mm)</h3></div>
+          <canvas id="cmp-uz" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-uz-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>Lo que realmente subió o bajó el suelo según el modelo físico. Compáralo con el 2: si se parecen, el movimiento es casi vertical; si no, hay movimiento horizontal que InSAR mezcla en dLOS.</p></details>
+        </div>
+        <div class="card canvas-card">
+          <div class="map-header"><h3>4 · Este–oeste REAL del modelo (mm)</h3></div>
+          <canvas id="cmp-ue" width="480" height="480"></canvas>
+          <canvas class="mini-cb" id="cmp-ue-cb" width="480" height="46"></canvas>
+          <details class="cmp-explain"><summary>Qué estás viendo</summary><p>Movimiento horizontal hacia el este (+) u oeste (−). InSAR lo mezcla dentro de dLOS. En los terremotos de subducción es el movimiento dominante.</p></details>
+        </div>
+        <div class="card canvas-card compare-3d-card">
+          <div class="map-header"><h3>Superficie 3D (misma vista que el laboratorio)</h3></div>
+          <div class="compare-3d-wrap"><canvas id="cmp-3d" width="960" height="540" aria-label="Vista 3D comparativa"></canvas></div>
+          <details class="cmp-explain" open><summary>Qué estás viendo</summary><p>La superficie 3D del laboratorio, con su misma vista, escala de color y modo de altura.</p></details>
+        </div>
+      </div>
+      <p class="caption" id="compare-caption" style="margin-top:.8rem"></p>
+    </section>
+
+    <!-- DATOS REALES (Sentinel-1 / LiCSAR). Ejemplos: datos-reales/catalogo.js · Código: datos-reales.js -->
+    <section class="panel tab-panel" data-tab-panel="reales" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Sentinel-1 · COMET-LiCSAR</p>
+        <h2>Datos reales</h2>
+        <p>Interferogramas reales procesados por COMET-LiCSAR, no modelos. Elige un ejemplo, cambia la vista y haz clic en el mapa para trazar perfiles. Los ejemplos se editan en <code>datos-reales/catalogo.js</code>, y puedes abrir tus propios GeoTIFF de LiCSAR.</p>
+      </div>
+      <div class="real-layout">
+        <aside class="card real-side">
+          <h3>Ejemplo</h3>
+          <select id="real-select" aria-label="Elegir ejemplo real"></select>
+          <div id="real-card" class="real-card-info"></div>
+          <div id="real-drop" class="real-drop">
+            <label class="btn ghost small">Abrir GeoTIFF de LiCSAR<input type="file" id="real-file" accept=".tif,.tiff" multiple hidden></label>
+            <small>o arrastra aquí <code>.geo.unw.tif</code> (+ <code>.geo.cc.tif</code> y <code>.geo.hgt.tif</code> opcionales)</small>
+          </div>
+          <h3>Vista</h3>
+          <select id="real-vista">
+            <option value="wrapped">Interferograma (fase envuelta)</option>
+            <option value="los">Desplazamiento LOS (cm) · = fase desenvuelta</option>
+            <option value="cc">Coherencia</option>
+            <option value="hgt">Topografía (DEM)</option>
+            <option value="los2">LOS de la otra órbita (cm)</option>
+            <option value="vertical">Vertical REAL: asc + desc (cm)</option>
+            <option value="este">Este–oeste REAL: asc + desc (cm)</option>
+            <option value="modelo">Modelo de Mogi (cm)</option>
+            <option value="residuo">Residuo: datos − modelo (cm)</option>
+            <option value="sat">Imagen satelital (color real)</option>
+          </select>
+          <div id="real-mezcla-wrap" class="real-ctl" hidden>
+            <label>Mezclar con imagen satelital: <b id="real-mezcla-val">0 %</b></label>
+            <input type="range" id="real-mezcla" min="0" max="0.9" step="0.05" value="0">
+          </div>
+          <div id="real-ciclo-wrap" class="real-ctl">
+            <label>cm por vuelta de color: <b id="real-ciclo-val">2.77 cm</b></label>
+            <input type="range" id="real-ciclo" min="0.5" max="20" step="0.01" value="2.77">
+            <button type="button" class="btn ghost small" id="real-ciclo-reset">Volver a λ/2 (2,77 cm)</button>
+          </div>
+          <div id="real-rango-wrap" class="real-ctl" hidden>
+            <label>Rango de la escala (± cm LOS) <input type="number" id="real-rango" min="0.1" step="0.5" value="5"></label>
+          </div>
+          <div class="real-ctl">
+            <label>Ocultar coherencia menor a: <b id="real-cc-val">sin máscara</b></label>
+            <input type="range" id="real-cc" min="0" max="0.9" step="0.05" value="0">
+          </div>
+          <label class="real-check"><input type="checkbox" id="real-inv"> Invertir signo</label>
+          <label class="real-check"><input type="checkbox" id="real-fill" checked> Rellenar huecos pequeños (interpolados)</label>
+          <div class="real-ctl">
+            <label>Al hacer clic en el mapa:
+              <select id="real-clic"><option value="perfil">Trazar perfil (A → B)</option><option value="ref">Fijar punto de referencia (cero)</option><option value="mogi">Mover el centro del modelo</option></select>
+            </label>
+            <button type="button" class="btn ghost small" id="real-ref-reset">Referencia = mediana de la zona</button>
+          </div>
+          <h3>Ajustar un modelo</h3>
+          <label class="real-check"><input type="checkbox" id="real-mogi-on"> Modelo de Mogi (fuente puntual)</label>
+          <div id="real-mogi-ctl" class="real-ctl" hidden>
+            <label>Profundidad: <b id="real-mogi-prof-val">5 km</b></label>
+            <input type="range" id="real-mogi-prof" min="0.5" max="20" step="0.1" value="5">
+            <label>Cambio de volumen ΔV: <b id="real-mogi-dv-val">20 millones de m³</b></label>
+            <input type="range" id="real-mogi-dv" min="-100" max="100" step="1" value="20">
+            <button type="button" class="btn ghost small" id="real-mogi-centro">Elegir centro con un clic</button>
+            <small id="real-mogi-fit"></small>
+            <small>Compara la curva discontinua con los datos en el perfil, y mira la vista "Residuo".</small>
+          </div>
+          <button type="button" class="btn ghost small" id="real-export">Descargar imagen del mapa</button>
+        </aside>
+        <div class="real-main">
+          <p id="real-msg" class="real-msg" hidden></p>
+          <div class="real-views">
+            <div class="card canvas-card">
+              <div class="map-header"><h3 id="real-vista-nombre">Interferograma</h3><span class="real-head-btns"><button type="button" class="btn primary small" id="real-cmp-btn" aria-pressed="false">🔍 Vista comparativa</button><button type="button" class="btn ghost small" id="real-ver-sat">🛰 Ver zona real</button></span></div>
+              <canvas id="real-map" class="real-map" width="640" height="480"></canvas>
+              <canvas id="real-cb" class="real-cb" height="16"></canvas>
+              <div class="real-cb-labels"><span id="real-cb-min"></span><span id="real-cb-mid"></span><span id="real-cb-max"></span></div>
+              <p class="caption" id="real-vista-ayuda"></p>
+              <p class="real-read" id="real-read">Pasa el mouse sobre el mapa</p>
+            </div>
+            <div class="card canvas-card" id="real-cmp-card" hidden>
+              <div class="map-header"><h3>Realidad (satélite) vs. vista</h3></div>
+              <canvas id="real-cmp-canvas" class="real-map" data-read="real-read"></canvas>
+              <div class="real-ctl" id="real-cortina-wrap">
+                <label>Cortina: ◀ vista actual · satélite ▶</label>
+                <input type="range" id="real-cortina" min="0" max="100" step="1" value="50">
+              </div>
+              <p class="caption" id="real-cmp-vacio" hidden>Este ejemplo no tiene imagen satelital (créala con herramientas/imagen_satelital.py).</p>
+              <p class="caption">Pasa el mouse por cualquiera de los tres paneles: la cruz roja marca el mismo punto en el mapa 2D, en la imagen real y (con un alfiler) en el 3D.</p>
+            </div>
+            <div class="card canvas-card">
+              <div class="map-header"><h3>Vista 3D</h3><label class="real-check" id="real-sat3d-wrap"><input type="checkbox" id="real-sat3d"> 🛰 Foto satelital sobre el relieve</label></div>
+              <canvas id="real-3d" class="real-3d"></canvas>
+              <p class="caption" id="real-3d-msg">Arrastra para girar, rueda para acercar. Mismos colores que el mapa.</p>
+              <div class="real-3d-ctl">
+                <label>Altura: <select id="real-alt3d"><option value="topo">Topografía real (DEM)</option><option value="los">Desplazamiento LOS</option><option value="vertical">Vertical real (asc + desc)</option><option value="plano">Plano</option></select></label>
+                <label>Exageración <input type="range" id="real-exag" min="1" max="10" step="0.5" value="3"> <b id="real-exag-val">3×</b></label>
+                <label class="real-check"><input type="checkbox" id="real-sombra" checked> Sombreado del relieve</label>
+              </div>
+            </div>
+          </div>
+          <details class="card real-realidad" id="real-realidad">
+            <summary><b>Cómo se ve en la realidad</b> <span class="real-resumen" id="real-resumen"></span></summary>
+            <p id="real-sat-vacio" class="caption"></p>
+            <div class="real-sat-par" id="real-sat-par" hidden>
+              <figure><figcaption id="real-sat-a-nombre">Vista actual</figcaption><canvas id="real-sat-a" class="real-map" data-read="real-sat-read"></canvas></figure>
+              <figure><figcaption>Imagen satelital (Sentinel-2, color real)</figcaption><canvas id="real-sat-b" class="real-map" data-read="real-sat-read"></canvas></figure>
+            </div>
+            <p class="real-read" id="real-sat-read">Pasa el mouse sobre cualquiera de las dos imágenes</p>
+            <p class="real-src" id="real-sat-credito"></p>
+            <div class="real-fotos" id="real-fotos" hidden></div>
+          </details>
+          <div class="card canvas-card">
+            <div class="map-header"><h3>Perfil A → B</h3></div>
+            <canvas id="real-profile" class="real-profile"></canvas>
+            <p class="caption" id="real-profile-info"></p>
+          </div>
+          <div class="card real-info" id="real-info"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- METODOS Y FUENTES -->
+    <section class="panel tab-panel" data-tab-panel="metodos" hidden>
+      <div class="section-head">
+        <p class="eyebrow">Transparencia didáctica</p>
+        <h2>Métodos, sistemas y fuentes</h2>
+        <p>Cómo calcula esta app los productos 2D/3D y de dónde salen los ejemplos.</p>
+      </div>
+      <div class="concept-grid">
+        <details class="card" open>
+          <summary><strong>Sistema 2D (mapas)</strong></summary>
+          <p>Se genera una grilla regular (N×N). Para cada celda se calcula un vector de desplazamiento del suelo <code>(uE,uN,uZ)</code> con un modelo físico (Mogi u Okada) y se proyecta en LOS: <code>dLOS = uE·lE + uN·lN + uZ·lZ</code>. Luego: <code>Δφ = 4π/λ · dLOS</code> (fase desenvuelta), fase envuelta <code>wrap(Δφ)</code> en [-π,π], y <code>dV = dLOS/cos(θ)</code> (estimación vertical). La paleta divergente se aplica con escala simétrica; la envuelta usa paleta cíclica.</p>
+        </details>
+        <details class="card" open>
+          <summary><strong>Sistema 3D (superficie)</strong></summary>
+          <p>Se construye una malla <code>PlaneGeometry</code> en Three.js (WebGL). El color por vértice usa el mismo valor/escala que 2D (<code>colorFor</code>). La altura depende del modo: dV estimado, desplazamiento vertical real del modelo, o topografía sintética. Un shader aplica sombreado opcional y curvas de nivel por franja (<code>λ/2</code> en LOS). La vista 2D y 3D están sincronizadas (misma vista/escala).</p>
+        </details>
+        <details class="card">
+          <summary><strong>Modelos físicos usados</strong></summary>
+          <p><strong>Mogi (1958):</strong> fuente puntual esférica en semiespacio elástico (volcanes/inflación-deflación). <strong>Okada (1985):</strong> dislocación rectangular (fallas/sismos). <strong>Geertsma/compactación:</strong> suma de núcleos para subsidencia por acuífero/salar. Son simplificaciones didácticas (medio elástico homogéneo, geometrías idealizadas).</p>
+        </details>
+        <details class="card">
+          <summary><strong>Fuentes de los ejemplos reales (simplificados)</strong></summary>
+          <p><strong>Laguna del Maule:</strong> uplift volcánico sostenido observado por InSAR (p. ej. Feigl et al., 2014; Singer et al.; datos Sentinel-1). <strong>Cordón Caulle 2011-2012:</strong> subsidencia co-eruptiva y cambios de reservorio (p. ej. Delgado et al., 2016; Euillades et al.). <strong>Calbuco 2015:</strong> deflación co-eruptiva (p. ej. Delgado et al., 2017; Nikkhoo et al.). <strong>Lazufre:</strong> uplift amplio de larga duración (Pritchard &amp; Simons, 2002; Henderson et al.). <strong>Illapel 2015 Mw 8.3 / Maule 2010 Mw 8.8:</strong> deformación cosísmica de megaterremotos de subducción (modelos tipo Okada; estudios USGS/CSN y literatura InSAR). <strong>Salar de Atacama:</strong> subsidencia por extracción de salmuera (ej. estudios InSAR en salares chilenos). <strong>La Cumbre 2020:</strong> Sentinel-1 (Galápagos). <em>Todos son simplificados para docencia, no productos oficiales.</em></p>
+        </details>
+        <details class="card">
+          <summary><strong>Limitaciones (importante)</strong></summary>
+          <p>Esto no es un procesador InSAR real. No incluye corrección atmosférica completa, desempaquetado real de fase (SNAPHU, etc.), series de tiempo, órbitas reales, geometría de mirada por píxel, ni inversión de fuente. La "vertical estimada" asume movimiento puramente vertical. Los ejemplos reales son didácticos y aproximados.</p>
+        </details>
+        <details class="card">
+          <summary><strong>Recomendaciones para mejorar</strong></summary>
+          <p>Agregar perfil A-A' interactivo, selector ascendente/descendente más visible, comparación LOS vs vertical lado a lado con mismos datos, más casos reales con DOI/enlaces, modo "ruido atmosférico" educativo, y exportar PNG. También validar números con casos publicados y agregar test visuales.</p>
+        </details>
+      </div>
+    </section>
     <!-- GLOSARIO -->
     <section class="panel tab-panel" data-tab-panel="glosario" hidden>
       <div class="section-head">
@@ -398,11 +667,14 @@
   </main>
 
     <footer class="footer">
-    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-03e · modelos físicos (Mogi, Okada)</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-05l · falla corregida, vistas unificadas</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
     <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="app.js?v=20261203e"></script>
+  <script src="js/app.js?v=20261205l"></script>
+  <script src="datos-reales/catalogo.js?v=20261205l"></script>
+  <script src="js/datos-reales.js?v=20261205l"></script>
+  <script src="js/vista-real.js?v=20261205l"></script>
 </body>
 </html>
