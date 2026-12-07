@@ -403,3 +403,17 @@ details.card > summary + p { margin-top:.7rem; }
   .card.fs-on { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) auto; }
   .card.fs-on > .fs-side { grid-column:1; grid-row:3; max-height:38vh; }
 }
+
+/* ---------- Versión en el título y pestaña Métodos y fuentes ---------- */
+.version-badge { display:inline-block; margin-left:.45rem; padding:.05rem .5rem; border-radius:999px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35); color:#fbf7ef; font-size:.72rem; letter-spacing:.02em; text-transform:none; font-weight:600; vertical-align:middle; }
+.metodos-indice { display:flex; flex-wrap:wrap; gap:.35rem .5rem; align-items:center; font-size:.9rem; margin-bottom:.9rem; }
+.metodos-card { margin-bottom:.9rem; }
+.metodos-card summary { cursor:pointer; font-size:1.05rem; }
+.metodos-card ol, .metodos-card ul { padding-left:1.3rem; }
+.metodos-card li { margin:.3rem 0; }
+.tabla-scroll { overflow-x:auto; margin:.6rem 0; }
+.tabla-fuentes { width:100%; border-collapse:collapse; font-size:.86rem; }
+.tabla-fuentes th, .tabla-fuentes td { text-align:left; vertical-align:top; padding:.45rem .55rem; border-bottom:1px solid rgba(31,41,51,.12); }
+.tabla-fuentes th { background:rgba(31,41,51,.05); font-weight:700; white-space:nowrap; }
+.tabla-fuentes td small { color:#5b6875; }
+.tabla-fuentes a { word-break:break-all; }

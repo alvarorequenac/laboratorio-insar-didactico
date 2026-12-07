@@ -38,6 +38,7 @@ js/app.js                     laboratorio, ejemplos y pestañas
 js/datos-reales.js            pestaña "Datos reales"
 js/vista-real.js              comparación con la zona real en el Laboratorio
 js/pantalla-completa.js       botón de pantalla completa de las vistas
+js/metodos.js                 tabla de fuentes de la pestaña "Métodos y fuentes" (se arma desde catalogo.js)
 js/lib/geotiff.js             lector de GeoTIFF (para abrir archivos propios)
 datos-reales/catalogo.js      LISTA EDITABLE de ejemplos reales (textos, preguntas, fotos)
 datos-reales/interferogramas/ datos de cada ejemplo (<id>.js)
@@ -95,6 +96,10 @@ En la pestaña también se puede **ajustar un modelo de Mogi** (centro, profundi
 
 Convención de signo (igual que LiCSBAS): dLOS = −fase·λ/4π; positivo = el suelo se acercó al satélite.
 Datos: COMET-LiCSAR, contiene datos Copernicus Sentinel-1 modificados (ESA), licencia CC-BY 4.0. `js/lib/geotiff.js`: geotiff.js (MIT).
+
+**Relieve real en el Laboratorio:** los ejemplos «real simplificado» cargan `datos-reales/imagenes/laboratorio/<id>.dem.js` con el relieve real (Terrain Tiles de AWS) y una máscara de lagos y mar (gris, sin datos InSAR). Se crea con `python herramientas/relieve_laboratorio.py --id calbuco --centro -41.33 -72.61 --km 50` (usa el mismo centro, `--km` y `--x0` que `imagen_satelital.py --lab`). En esos ejemplos el 3D parte con «Altura: topografía» y tiene la casilla «🛰 Foto satelital sobre el relieve» con su opacidad. Sin el archivo, se usa el relieve inventado de `topo` en `js/app.js`.
+
+La pestaña **Métodos y fuentes** explica de dónde sale cada dato, el frame y el par de fechas de cada ejemplo real (con enlace de descarga), los parámetros de cada modelo del Laboratorio, el procesamiento, la representación, las limitaciones y las referencias. La tabla de Datos reales se arma sola desde `catalogo.js` (lee «frame …, par …» del campo `fuente`). La versión de la app aparece junto a «Laboratorio didáctico», arriba a la izquierda, y en el pie de página.
 
 ## Cómo usar
 

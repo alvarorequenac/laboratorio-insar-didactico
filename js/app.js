@@ -315,7 +315,7 @@ const EXAMPLES = {
     extentKm: 50, lambdaCm: S1,
     geo: [-41.33, -72.61], lugares: [[-41.33, -72.618, 'Volcán Calbuco'], [-41.18, -72.78, 'Lago Llanquihue'], [-41.29, -72.38, 'Ensenada'], [-41.47, -72.53, 'Lago Chapo']],
     desc: 'Deflación co-eruptiva de una cámara profunda en abril de 2015.',
-    caption: 'Real simplificado: Calbuco (Región de Los Lagos). Durante la erupción de abril de 2015 InSAR registró subsidencia de varios centímetros por el vaciamiento de un reservorio a ~8–10 km. Aquí: Mogi a 9 km con -0.04 km³ (~12 cm). Valores aproximados; no es producto oficial.',
+    caption: 'Real simplificado: Calbuco (Región de Los Lagos). Durante la erupción de abril de 2015 InSAR registró subsidencia de varios centímetros por el vaciamiento de un reservorio a ~8–10 km. Aquí: Mogi a 9 km con -0.04 km³ (~12 cm). Por eso el 3D en modo dV muestra una cubeta: es el suelo que BAJÓ unos cm, no la forma del volcán. Para ver el volcán y los lagos (Llanquihue al noroeste, Chapo al sureste) usa «Altura 3D: topografía», que es el relieve real; los lagos quedan en gris porque el agua no da datos InSAR. En la realidad, el bosque de sus laderas también baja mucho la coherencia en banda C. Valores aproximados; no es producto oficial.',
     interp: 'Fuente profunda = patrón ancho y suave aunque el volcán sea un cono estrecho. Activa "Altura 3D: topografía" para ver el cono con la deformación drapeada encima.',
     topo: (x, y) => topoVolcano(x, y, 0, 0, 1.6, 5, 0.25),
     model: (x, y) => mogi(x, y, 0, 0, 9, -4.07e7),
@@ -392,6 +392,7 @@ const STATE = {
   gridN: 240,
   orbit: 'asc',
   height3d: 'dv',
+  sat3d: false, sat3dOp: 0.6,
   invert: false,
   base: null,
   data: null,
@@ -431,11 +432,44 @@ function losVector() {
   return [-Math.cos(hd) * Math.sin(th), Math.sin(hd) * Math.sin(th), Math.cos(th)];
 }
 
+// ---------- Relieve REAL de los ejemplos "real simplificado" ----------
+// datos-reales/imagenes/laboratorio/<id>.dem.js (herramientas/relieve_laboratorio.py):
+// alturas reales (m) y máscara de agua (lagos y mar) en la misma ventana del ejemplo.
+// Si el archivo no existe, se usa el relieve sintético de ex.topo.
+const RELIEVE = {};
+window.registrarRelieveLab = function (id, o) {
+  const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  const n = o.n, alt = new Int16Array(b64(o.alt).buffer), bits = b64(o.agua);
+  const agua = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) agua[i] = (bits[i >> 3] >> (7 - (i & 7))) & 1;
+  RELIEVE[id] = { n, km: o.km, x0: o.x0 || 0, alt, agua, fuente: o.fuente || '' };
+  if (STATE.example === id) { STATE.base = null; ThreeView.refMax = 0; fullRefresh(); }
+};
+function cargarRelieve(id) {
+  const ex = EXAMPLES[id];
+  if (!ex || !ex.geo || RELIEVE[id] !== undefined) return;
+  RELIEVE[id] = null; // pedido
+  const s = document.createElement('script');
+  s.src = 'datos-reales/imagenes/laboratorio/' + id + '.dem.js';
+  s.onerror = () => { RELIEVE[id] = false; };
+  document.head.appendChild(s);
+}
+// altura (km) y agua (0/1) del relieve real en (x, y) km; null si no hay relieve real
+function relieveEn(R, x, y) {
+  const f = (R.n - 1) / R.km;
+  const u = clamp((x - (R.x0 - R.km / 2)) * f, 0, R.n - 1), v = clamp((R.km / 2 - y) * f, 0, R.n - 1);
+  const i0 = Math.min(Math.floor(u), R.n - 2), j0 = Math.min(Math.floor(v), R.n - 2), fx = u - i0, fy = v - j0, n = R.n;
+  const a = R.alt, k = j0 * n + i0;
+  const h = (a[k] * (1 - fx) + a[k + 1] * fx) * (1 - fy) + (a[k + n] * (1 - fx) + a[k + n + 1] * fx) * fy;
+  return [h / 1000, R.agua[Math.round(v) * n + Math.round(u)]];
+}
+
 // Calcula (y guarda) el modelo físico del ejemplo: no cambia al mover la geometría o la animación.
 function buildBase() {
   const ex = EXAMPLES[STATE.example];
   const N = STATE.gridN, E = ex.extentKm;
-  const key = `${ex.id}|${N}|${ex.id === 'custom' ? JSON.stringify(STATE.custom) : ''}`;
+  const REL = RELIEVE[ex.id] || null;
+  const key = `${ex.id}|${N}|${ex.id === 'custom' ? JSON.stringify(STATE.custom) : ''}|${REL ? 'dem' : ''}`;
   if (STATE.base && STATE.base.key === key) return STATE.base;
   const ue = new Float32Array(N * N), un = new Float32Array(N * N), uz = new Float32Array(N * N);
   const topo = new Float32Array(N * N), valid = new Uint8Array(N * N), atm = new Float32Array(N * N), white = new Float32Array(N * N);
@@ -445,9 +479,14 @@ function buildBase() {
     for (let i = 0; i < N; i++) {
       const x = (ex.x0Km || 0) - E / 2 + (i / (N - 1)) * E;   // x0Km: centra la ventana en tierra
       const idx = j * N + i;
-      const sea = ex.coastX && x < ex.coastX(y);
+      let sea = ex.coastX && x < ex.coastX(y);
+      if (REL) {
+        // relieve y agua reales: los lagos y el mar no tienen datos InSAR (el agua no conserva la fase)
+        const [h, agua] = relieveEn(REL, x, y);
+        sea = sea || !!agua;
+        topo[idx] = Math.max(h, 0); // en un lago queda la altura de su superficie
+      } else topo[idx] = sea ? 0 : Math.max(ex.topo(x, y), 0);
       valid[idx] = sea ? 0 : 1;
-      topo[idx] = sea ? 0 : Math.max(ex.topo(x, y), 0);
       // El fondo marino también se deforma (no hay datos InSAR ahí, pero sí movimiento real)
       { const u = ex.model(x, y); ue[idx] = u[0]; un[idx] = u[1]; uz[idx] = u[2]; }
       // Turbulencia atmosférica: campo fractal con escalas de ~3 a ~25 km
@@ -777,6 +816,7 @@ function dibujarLugaresLab(ctx, W, H, ex) {
   ctx.restore();
 }
 window.dibujarLugaresLab = dibujarLugaresLab;
+window.refrescar3DLab = () => { if (STATE.data && ThreeView.ok) updateThreeMesh(); };
 
 function drawMapOverlay() {
   const canvas = dom.mapCanvas;
@@ -1305,11 +1345,15 @@ function updateThreeMesh() {
   // La referencia de exageración se fija fuera de la animación, para que se vea crecer la deformación.
   if (!STATE.anim || !ThreeView.refMax || ThreeView.refMode !== mode) { ThreeView.refMax = maxAbs; ThreeView.refMode = mode; }
   const k = RELIEF_UNITS / ThreeView.refMax;
+  // foto satelital sobre el relieve (solo ejemplos reales con imagen en datos-reales/imagenes/laboratorio/)
+  const satPx = STATE.sat3d && window.VistaReal && window.VistaReal.pixeles ? window.VistaReal.pixeles(STATE.example, N) : null;
 
   for (let idx = 0; idx < N * N; idx++) {
-    const c = colorFor(view, idx, scale);
+    let c = colorFor(view, idx, scale);
+    if (satPx) { const p = idx * 4, a = STATE.sat3dOp; c = [c[0] * (1 - a) + satPx[p] * a, c[1] * (1 - a) + satPx[p + 1] * a, c[2] * (1 - a) + satPx[p + 2] * a]; }
     let h = 0;
     if (valid[idx]) h = mode === 'uz' ? uz[idx] * k : mode === 'topo' ? topo[idx] * k : (disp[idx] / cosI) * k;
+    else if (mode === 'topo') h = topo[idx] * k; // lagos: superficie del agua (sin datos InSAR)
     else if (mode === 'uz') h = clamp(uz[idx] * k, -RELIEF_UNITS, RELIEF_UNITS); // fondo marino: se mueve (más que la costa), aunque InSAR no lo vea; se recorta para no tapar la tierra
     aH.setX(idx, h);
     aV.setX(idx, valid[idx] ? disp[idx] : 0);
@@ -1335,7 +1379,7 @@ function updateThreeMesh() {
   const heights = {
     dv: `Altura = dV estimado desde InSAR (dLOS/cos θ): arriba = alzamiento, abajo = subsidencia; el marco gris marca 0. Exageración vertical ${veTxt}: ~${Math.round(ThreeView.refMax)} mm en un mapa de ${E} km.`,
     uz: `Altura = desplazamiento vertical REAL del modelo físico (lo que InSAR no mide directamente). Compáralo con "dV estimado": la diferencia es el efecto del movimiento horizontal. Exageración vertical ${veTxt}.`,
-    topo: `Altura = topografía (DEM sintético, máx. ~${fmt(ThreeView.refMax, 1)} km) con la deformación drapeada como colores, como en los productos InSAR reales. Exageración vertical ${veTxt}.`,
+    topo: (RELIEVE[STATE.example] ? `Altura = relieve REAL (máx. ~${fmt(ThreeView.refMax, 1)} km; gris = lagos y mar, sin datos InSAR)` : `Altura = topografía (DEM sintético, máx. ~${fmt(ThreeView.refMax, 1)} km)`) + ` con la deformación drapeada como colores, como en los productos InSAR reales. La deformación es de centímetros: no cambia la forma del relieve, solo los colores. Exageración vertical ${veTxt}.`,
   };
   const lines = ThreeView.lines ? ` Cada curva de nivel = 1 franja = ${fmt(STATE.lambdaCm*10/2,1)} mm en LOS ≈ ${fmt(fringeV,1)} mm en vertical.` : '';
   const sea = STATE.data.example.coastX ? ' Gris = mar (sin datos).' : '';
@@ -1628,7 +1672,9 @@ function setExample(id) {
   const exd = EXAMPLES[id];
   const newN = (exd && exd.gridN) || 240;
   // En terremotos domina el movimiento horizontal: dV estimado deforma el relieve; se usa el vertical real
-  STATE.height3d = (exd && exd.height3d) || 'dv';
+  // Ejemplos reales con relieve real: el 3D parte mostrando el paisaje real (volcán, lagos) con la deformación como colores
+  cargarRelieve(id);
+  STATE.height3d = (exd && exd.geo) ? 'topo' : (exd && exd.height3d) || 'dv';
   if (byId('height3d-select')) byId('height3d-select').value = STATE.height3d;
   const rebuild = newN !== STATE.gridN;
   STATE.gridN = newN;
@@ -1862,6 +1908,10 @@ function wireEvents() {
   if (lc) lc.addEventListener('change', () => { ThreeView.lines = lc.checked; updateThreeMesh(); });
   const sc = byId('shade-chk');
   if (sc) sc.addEventListener('change', () => { ThreeView.shade = sc.checked; updateThreeMesh(); });
+  const s3 = byId('lab-sat3d');
+  if (s3) s3.addEventListener('change', () => { STATE.sat3d = s3.checked; byId('lab-sat3d-op-wrap').hidden = !s3.checked; updateThreeMesh(); });
+  const s3o = byId('lab-sat3d-op');
+  if (s3o) s3o.addEventListener('input', () => { STATE.sat3dOp = +s3o.value / 100; byId('lab-sat3d-op-val').textContent = s3o.value + ' %'; updateThreeMesh(); });
 
   dom.resetBtn && dom.resetBtn.addEventListener('click', resetAll);
   dom.animateBtn && dom.animateBtn.addEventListener('click', () => {

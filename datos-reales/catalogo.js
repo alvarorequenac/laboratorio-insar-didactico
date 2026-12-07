@@ -26,7 +26,8 @@
      marcador    [lat, lon, 'texto'] (opcional)
      mogi        { centro: [lat, lon], profKm, dV }  valores iniciales del
                  modelo de Mogi (dV en millones de m³) (opcional)
-     fuente      cita de los datos
+     fuente      cita de los datos. Escribe «frame XXXX, par AAAAMMDD_AAAAMMDD»: la pestaña
+                 «Métodos y fuentes» los lee de aquí para su tabla y el enlace de descarga
      region      grupo del menú desplegable. Grupos en uso (su orden está en ORDEN_GRUPOS,
                  js/datos-reales.js): 'Chile · terremotos', 'Chile · volcanes y otros',
                  'Otros países · terremotos'. Un nombre nuevo crea un grupo nuevo al final.
@@ -69,7 +70,7 @@ window.CATALOGO_REAL = [
       { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Laguna_del_Maule_%2834337827641%29.jpg/960px-Laguna_del_Maule_%2834337827641%29.jpg', texto: 'Laguna del Maule (2.160 m s.n.m.): en plena cordillera, con poca vegetación; por eso la coherencia es buena en verano.', credito: 'Eduardo Schmeda, CC BY 2.0, vía Wikimedia Commons', pagina: 'https://commons.wikimedia.org/wiki/Special:Redirect/page/59012116' },
       { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Laguna_del_Maule_volcano_geological_map.png/960px-Laguna_del_Maule_volcano_geological_map.png', texto: 'Mapa geológico del complejo volcánico Laguna del Maule: compáralo con los anillos del interferograma.', credito: 'Frugone-Álvarez et al. (basado en Hildreth et al., 2010), CC BY 4.0, vía Wikimedia Commons', pagina: 'https://commons.wikimedia.org/wiki/Special:Redirect/page/97125139' },
     ],
-    fuente: 'COMET-LiCSAR, frames 083D_12636_131313 y 018A_12668_131313 (contiene datos Copernicus Sentinel-1 modificados, ESA). Licencia CC-BY 4.0. Vectores LOS de los archivos E/N/U de LiCSAR.',
+    fuente: 'COMET-LiCSAR, frames 083D_12636_131313 (par 20240304_20250311) y 018A_12668_131313 (par 20240311_20250306) (contiene datos Copernicus Sentinel-1 modificados, ESA). Licencia CC-BY 4.0. Vectores LOS de los archivos E/N/U de LiCSAR.',
   },
   {
     id: 'illapel2015',
@@ -145,7 +146,7 @@ window.CATALOGO_REAL = [
       '¿Por qué un sismo de rumbo (movimiento horizontal) igual se ve en LOS?',
       'Compara con el modelo de falla del laboratorio: ¿qué cambia con la órbita ascendente?',
     ],
-    fuente: 'COMET-LiCSAR, frame 025D_08082_201917 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000t7zp. Licencia CC-BY 4.0.',
+    fuente: 'COMET-LiCSAR, frame 025D_08082_201917, par 20260618_20260625 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000t7zp. Licencia CC-BY 4.0.',
   },
   {
     id: 'atacama2026',
@@ -168,7 +169,7 @@ window.CATALOGO_REAL = [
       '¿Cómo distinguirías deformación real de atmósfera? (pista: varias fechas, o comparar con la topografía)',
       '¿Por qué el sismo M6,3 casi no se ve en tierra?',
     ],
-    fuente: 'COMET-LiCSAR, frame 120A_11887_131313 (Copernicus Sentinel-1, ESA). Sismo: USGS us6000sg0y. Licencia CC-BY 4.0.',
+    fuente: 'COMET-LiCSAR, frame 120A_11887_131313, par 20260308_20260314 (Copernicus Sentinel-1, ESA). Sismo: USGS us6000sg0y. Licencia CC-BY 4.0.',
   },
   {
     id: 'maule12dias',
@@ -281,7 +282,7 @@ window.CATALOGO_REAL = [
     fotos: [
       { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/2025_Tibet_earthquake_aftermath.png/960px-2025_Tibet_earthquake_aftermath.png', texto: 'Daños tras el sismo de enero de 2025 en el Tíbet (captura de video).', credito: 'China News Service, CC BY 4.0, vía Wikimedia Commons', pagina: 'https://commons.wikimedia.org/wiki/Special:Redirect/page/157605573' },
     ],
-    fuente: 'COMET-LiCSAR, frame 121D_06067_131313 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000pi9w. CC-BY 4.0.',
+    fuente: 'COMET-LiCSAR, frame 121D_06067_131313, par 20241220_20250113 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000pi9w. CC-BY 4.0.',
   },
   {
     id: 'myanmar2025',
@@ -308,7 +309,7 @@ window.CATALOGO_REAL = [
     fotos: [
       { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Sagaing_Myoma_Mosque_after_2025_Myanmar_earthquake.jpg/960px-Sagaing_Myoma_Mosque_after_2025_Myanmar_earthquake.jpg', texto: 'Mezquita Myoma de Sagaing derrumbada por el sismo de 2025: la ciudad está sobre la falla de Sagaing.', credito: 'Kofoehtet, CC BY 4.0, vía Wikimedia Commons', pagina: 'https://commons.wikimedia.org/wiki/Special:Redirect/page/167941218' },
     ],
-    fuente: 'COMET-LiCSAR, frame 106D_06644_131313 (Copernicus Sentinel-1, ESA). Epicentro: USGS us7000pn9s. CC-BY 4.0.',
+    fuente: 'COMET-LiCSAR, frame 106D_06644_131313, par 20250324_20250405 (Copernicus Sentinel-1, ESA). Epicentro: USGS us7000pn9s. CC-BY 4.0.',
   },
   {
     id: 'nagqu2026',
@@ -329,6 +330,6 @@ window.CATALOGO_REAL = [
     preguntas: [
       '¿Cuántas franjas hay entre el centro y el borde? ¿Cuántos cm son en LOS?',
     ],
-    fuente: 'COMET-LiCSAR, frame 143A_05850_131313 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000u43g. CC-BY 4.0.',
+    fuente: 'COMET-LiCSAR, frame 143A_05850_131313, par 20261019_20261031 (Copernicus Sentinel-1, ESA). Epicentro: USGS us6000u43g. CC-BY 4.0.',
   },
 ];

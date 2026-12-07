@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261207c">
+  <link rel="stylesheet" href="css/styles.css?v=20261207e">
 </head>
 <body>
   <div class="bg-orbit"></div>
@@ -16,7 +16,7 @@
     <div class="brand">
       <div class="brand-mark">InSAR</div>
       <div>
-        <p class="eyebrow">Laboratorio didáctico</p>
+        <p class="eyebrow">Laboratorio didáctico <span class="version-badge" title="Versión de la app que tienes abierta">v2026-12-07e</span></p>
         <h1>Visualiza e interpreta InSAR</h1>
       </div>
     </div>
@@ -302,7 +302,7 @@
               <input type="range" id="lab-cortina" min="0" max="100" step="1" value="50">
               <label>Opacidad del InSAR sobre la foto: <b id="lab-opacidad-val">62 %</b></label>
               <input type="range" id="lab-opacidad" min="0" max="100" step="1" value="62">
-              <label class="real-check"><input type="checkbox" id="lab-real-mapa"> Usar el mapa 2D puro a la izquierda (su relieve es sintético y no calza con la foto)</label>
+              <label class="real-check"><input type="checkbox" id="lab-real-mapa"> Usar el mapa 2D puro del laboratorio a la izquierda</label>
             </div>
             <p class="caption" id="lab-real-msg"></p>
             <p class="real-src" id="lab-real-credito"></p>
@@ -325,6 +325,8 @@
               </label>
               <label class="control check"><input type="checkbox" id="contour-chk" checked> <span>Curvas de nivel (1 por franja)</span></label>
               <label class="control check" title="Oscurece las laderas para percibir mejor el relieve. Altera un poco los tonos respecto al 2D."><input type="checkbox" id="shade-chk"> <span>Sombreado (altera los tonos)</span></label>
+              <label class="control check" id="lab-sat3d-wrap" hidden><input type="checkbox" id="lab-sat3d"> <span>🛰 Foto satelital sobre el relieve</span></label>
+              <label class="control relief-range" id="lab-sat3d-op-wrap" hidden><span>Opacidad de la foto: <b id="lab-sat3d-op-val">60 %</b></span><input type="range" id="lab-sat3d-op" min="0" max="100" step="5" value="60"></label>
             </div>
             <div id="three-wrap" class="three-wrap">
               <canvas id="three-canvas"></canvas>
@@ -632,34 +634,160 @@
       <div class="section-head">
         <p class="eyebrow">Transparencia didáctica</p>
         <h2>Métodos, sistemas y fuentes</h2>
-        <p>Cómo calcula esta app los productos 2D/3D y de dónde salen los ejemplos.</p>
+        <p>De dónde sale cada dato, qué archivo y qué fechas usa cada ejemplo, cómo se calcula y cómo se dibuja. Pensado para citar y para verificar.</p>
       </div>
-      <div class="concept-grid">
-        <details class="card" open>
-          <summary><strong>Sistema 2D (mapas)</strong></summary>
-          <p>Se genera una grilla regular (N×N). Para cada celda se calcula un vector de desplazamiento del suelo <code>(uE,uN,uZ)</code> con un modelo físico (Mogi u Okada) y se proyecta en LOS: <code>dLOS = uE·lE + uN·lN + uZ·lZ</code>. Luego: <code>Δφ = 4π/λ · dLOS</code> (fase desenvuelta), fase envuelta <code>wrap(Δφ)</code> en [-π,π], y <code>dV = dLOS/cos(θ)</code> (estimación vertical). La paleta divergente se aplica con escala simétrica; la envuelta usa paleta cíclica.</p>
-        </details>
-        <details class="card" open>
-          <summary><strong>Sistema 3D (superficie)</strong></summary>
-          <p>Se construye una malla <code>PlaneGeometry</code> en Three.js (WebGL). El color por vértice usa el mismo valor/escala que 2D (<code>colorFor</code>). La altura depende del modo: dV estimado, desplazamiento vertical real del modelo, o topografía sintética. Un shader aplica sombreado opcional y curvas de nivel por franja (<code>λ/2</code> en LOS). La vista 2D y 3D están sincronizadas (misma vista/escala).</p>
-        </details>
-        <details class="card">
-          <summary><strong>Modelos físicos usados</strong></summary>
-          <p><strong>Mogi (1958):</strong> fuente puntual esférica en semiespacio elástico (volcanes/inflación-deflación). <strong>Okada (1985):</strong> dislocación rectangular (fallas/sismos). <strong>Geertsma/compactación:</strong> suma de núcleos para subsidencia por acuífero/salar. Son simplificaciones didácticas (medio elástico homogéneo, geometrías idealizadas).</p>
-        </details>
-        <details class="card">
-          <summary><strong>Fuentes de los ejemplos reales (simplificados)</strong></summary>
-          <p><strong>Laguna del Maule:</strong> uplift volcánico sostenido observado por InSAR (p. ej. Feigl et al., 2014; Singer et al.; datos Sentinel-1). <strong>Cordón Caulle 2011-2012:</strong> subsidencia co-eruptiva y cambios de reservorio (p. ej. Delgado et al., 2016; Euillades et al.). <strong>Calbuco 2015:</strong> deflación co-eruptiva (p. ej. Delgado et al., 2017; Nikkhoo et al.). <strong>Lazufre:</strong> uplift amplio de larga duración (Pritchard &amp; Simons, 2002; Henderson et al.). <strong>Illapel 2015 Mw 8.3 / Maule 2010 Mw 8.8:</strong> deformación cosísmica de megaterremotos de subducción (modelos tipo Okada; estudios USGS/CSN y literatura InSAR). <strong>Salar de Atacama:</strong> subsidencia por extracción de salmuera (ej. estudios InSAR en salares chilenos). <strong>La Cumbre 2020:</strong> Sentinel-1 (Galápagos). <em>Todos son simplificados para docencia, no productos oficiales.</em></p>
-        </details>
-        <details class="card">
-          <summary><strong>Limitaciones (importante)</strong></summary>
-          <p>Esto no es un procesador InSAR real. No incluye corrección atmosférica completa, desempaquetado real de fase (SNAPHU, etc.), series de tiempo, órbitas reales, geometría de mirada por píxel, ni inversión de fuente. La "vertical estimada" asume movimiento puramente vertical. Los ejemplos reales son didácticos y aproximados.</p>
-        </details>
-        <details class="card">
-          <summary><strong>Recomendaciones para mejorar</strong></summary>
-          <p>Agregar perfil A-A' interactivo, selector ascendente/descendente más visible, comparación LOS vs vertical lado a lado con mismos datos, más casos reales con DOI/enlaces, modo "ruido atmosférico" educativo, y exportar PNG. También validar números con casos publicados y agregar test visuales.</p>
-        </details>
+      <div class="metodos-indice card">
+        <b>En esta página:</b>
+        <a href="#m-origen">De dónde salen los datos</a> ·
+        <a href="#m-reales">Datos reales, ejemplo por ejemplo</a> ·
+        <a href="#m-lab">Laboratorio, ejemplo por ejemplo</a> ·
+        <a href="#m-calc-lab">Cálculo en el Laboratorio</a> ·
+        <a href="#m-calc-reales">Procesamiento de los datos reales</a> ·
+        <a href="#m-repr">Cómo se representa</a> ·
+        <a href="#m-herr">Herramientas</a> ·
+        <a href="#m-lim">Limitaciones</a> ·
+        <a href="#m-cred">Licencias y referencias</a>
       </div>
+
+      <details class="card metodos-card" id="m-origen" open>
+        <summary><strong>1. De dónde salen los datos (resumen)</strong></summary>
+        <p>La app mezcla <b>tres tipos de ejemplos</b>. Es importante distinguirlos: solo la pestaña <b>Datos reales</b> muestra mediciones; el Laboratorio muestra <b>modelos</b>.</p>
+        <div class="tabla-scroll"><table class="tabla-fuentes">
+          <thead><tr><th>Qué</th><th>Dónde aparece</th><th>Origen</th><th>¿Es medido o modelado?</th></tr></thead>
+          <tbody>
+            <tr><td>Ejemplos ficticios y didácticos</td><td>Laboratorio, Comparar, Vista LOS</td><td>Fórmulas y modelos físicos calculados en tu navegador (<code>js/app.js</code>)</td><td>Modelado. Nada es medido.</td></tr>
+            <tr><td>Ejemplos «real simplificado» (Laguna del Maule, Lazufre, Illapel, etc.)</td><td>Laboratorio</td><td>Modelo físico (Mogi, Okada o compactación) con parámetros <b>aproximados</b> tomados de estudios publicados (tabla 3)</td><td>Deformación modelada. La ubicación, el relieve, los lagos, los nombres de lugares y la imagen satelital son reales.</td></tr>
+            <tr><td>Interferogramas Sentinel-1</td><td>Datos reales</td><td><b>COMET-LiCSAR</b> (Univ. de Leeds y COMET, Reino Unido), que procesa automáticamente las imágenes del satélite <b>Sentinel-1</b> (ESA, programa Copernicus). Pares recientes: servidor JASMIN; pares antiguos (≤ 2023): archivo CEDA</td><td><b>Medido</b> (fase desenvuelta, coherencia y DEM de LiCSAR), recortado y reducido por nosotros</td></tr>
+            <tr><td>Imágenes satelitales en color real</td><td>Botones «🛰 Ver zona real», vista «Imagen satelital», comparación por cortina, 3D con foto</td><td><b>Sentinel-2 cloudless 2024</b> de EOX (mosaico anual sin nubes de Sentinel-2), teselas de <code>tiles.maps.eox.at</code></td><td>Medido (imagen óptica). No muestra deformación: sirve para ubicarse.</td></tr>
+            <tr><td>Topografía (DEM)</td><td>Vista «Topografía», altura 3D</td><td>Datos reales: el DEM que LiCSAR usa para procesar cada frame (<code>&lt;frame&gt;.geo.hgt.tif</code>). Laboratorio: relieve <b>real</b> en los ejemplos «real simplificado» (Terrain Tiles de AWS: SRTM y otros, con lagos y mar detectados con la imagen Sentinel-2; <code>herramientas/relieve_laboratorio.py</code>) y sintético en los ficticios</td><td>Datos reales y ejemplos «real simplificado»: medido. Ficticios: inventado</td></tr>
+            <tr><td>Fotos de terreno</td><td>Panel «Cómo se ve en la realidad»</td><td>Wikimedia Commons (cada foto indica autor y licencia, y enlaza a su página)</td><td>Fotos reales</td></tr>
+            <tr><td>Epicentros, magnitudes y profundidades</td><td>Textos y marcadores de los sismos</td><td>Catálogo del USGS (ComCat)</td><td>Medido (sismología)</td></tr>
+          </tbody>
+        </table></div>
+      </details>
+
+      <details class="card metodos-card" id="m-reales" open>
+        <summary><strong>2. Datos reales, ejemplo por ejemplo</strong></summary>
+        <p>Esta tabla se arma sola a partir de <code>datos-reales/catalogo.js</code>: si agregas o quitas un ejemplo allí, también cambia aquí. El <b>frame</b> es la franja de terreno que procesa LiCSAR (número de pasada + A = ascendente o D = descendente) y el <b>par</b> son las dos fechas que se comparan (AAAAMMDD_AAAAMMDD). La columna «Archivo original» enlaza a la carpeta de descarga.</p>
+        <div class="tabla-scroll"><table class="tabla-fuentes" id="tabla-reales">
+          <thead><tr><th>Ejemplo</th><th>Lugar</th><th>Fechas</th><th>Tipo</th><th>Frame y par</th><th>Archivo original</th><th>Fuente y licencia</th><th>Fotos</th></tr></thead>
+          <tbody><tr><td colspan="8">Cargando el catálogo…</td></tr></tbody>
+        </table></div>
+        <p class="caption">Archivos usados de cada par: <code>&lt;par&gt;.geo.unw.tif</code> (fase desenvuelta, rad), <code>&lt;par&gt;.geo.cc.tif</code> (coherencia), <code>&lt;frame&gt;.geo.hgt.tif</code> (DEM) y los vectores de mirada <code>&lt;frame&gt;.geo.E/N/U.tif</code>. Todas las imágenes satelitales en color real son Sentinel-2 cloudless 2024 (EOX).</p>
+      </details>
+
+      <details class="card metodos-card" id="m-lab">
+        <summary><strong>3. Laboratorio, ejemplo por ejemplo</strong></summary>
+        <p>Parámetros tal como están en <code>js/app.js</code> (objeto <code>EXAMPLES</code>). ΔV es el cambio de volumen de la fuente; banda C = Sentinel-1 (λ = 5,55 cm); banda L = ALOS/ALOS-2 (λ = 23,6 cm).</p>
+        <div class="tabla-scroll"><table class="tabla-fuentes">
+          <thead><tr><th>Ejemplo</th><th>Modelo y parámetros</th><th>Banda</th><th>Ventana</th><th>Basado en</th></tr></thead>
+          <tbody>
+            <tr><td>Ficticio: volcán inflándose</td><td>Mogi a 4 km, ΔV = +6 millones de m³</td><td>C</td><td>24 km</td><td>Ficticio</td></tr>
+            <tr><td>Ficticio: subsidencia urbana</td><td>Compactación tipo Geertsma: elipse de 6,5 × 3,8 km a 0,8 km, ΔV = −4 millones de m³</td><td>C</td><td>30 km</td><td>Ficticio</td></tr>
+            <tr><td>Ficticio: falla inversa ciega Mw 6,5</td><td>Okada (1985) en 8 × 5 parches con deslizamiento parabólico: 24 × 14 km, rumbo N30°E, manteo 35°, techo a 2 km, 1,5 m máximo</td><td>C</td><td>60 km</td><td>Ficticio</td></tr>
+            <tr><td>Didácticos (escalones, rampas, ondulación)</td><td>Movimiento solo vertical definido por una fórmula (sin modelo físico)</td><td>C</td><td>20 km</td><td>Didáctico</td></tr>
+            <tr><td>Didáctico: tres domos</td><td>Tres fuentes de Mogi a 2,5 km con distinto ΔV</td><td>C</td><td>30 km</td><td>Didáctico</td></tr>
+            <tr><td>Laguna del Maule</td><td>Mogi a 5 km, ΔV = +26 millones de m³ (1 año)</td><td>C</td><td>50 km, centro 36,08° S 70,53° O</td><td>Feigl et al. (2014); Le Mével et al. (2015)</td></tr>
+            <tr><td>Lazufre</td><td>Mogi a 12 km, ΔV = +72 millones de m³ (4 años) + fuente somera a 1 km bajo el Lastarria</td><td>C</td><td>100 km, centro 25,25° S 68,50° O</td><td>Pritchard y Simons (2002); Froger et al. (2007); Henderson et al. (2017)</td></tr>
+            <tr><td>Cordón Caulle 2011</td><td>Mogi a 5 km, ΔV = −20 millones de m³</td><td>C</td><td>50 km, centro 40,52° S 72,15° O</td><td>Jay et al. (2014); Delgado et al. (2016)</td></tr>
+            <tr><td>Calbuco 2015</td><td>Mogi a 9 km, ΔV = −41 millones de m³</td><td>C</td><td>50 km, centro 41,33° S 72,61° O</td><td>Delgado et al. (2017)</td></tr>
+            <tr><td>Terremoto de Illapel 2015, Mw 8,3</td><td>Okada: falla de subducción de 200 × 110 km, manteo 19°, 4 m de deslizamiento inverso</td><td>L</td><td>200 km desde la costa, centro 31,60° S 71,02° O</td><td>Grandin et al. (2016); Melgar et al. (2016); USGS</td></tr>
+            <tr><td>Terremoto del Maule 2010, Mw 8,8</td><td>Okada: falla de 460 × 145 km, rumbo N18°E, manteo 18°, 7 m de deslizamiento medio</td><td>L</td><td>260 km, centro 35,90° S 71,75° O</td><td>Tong et al. (2010); Vigny et al. (2011); USGS</td></tr>
+            <tr><td>Salar de Atacama</td><td>Compactación en dos zonas a 0,8 km: ΔV = −1,6 y −0,4 millones de m³ (2 años)</td><td>C</td><td>60 km, centro 23,58° S 68,35° O</td><td>Estudios InSAR de subsidencia por bombeo de salmuera (orden de 1–2 cm/año); valores aproximados</td></tr>
+            <tr><td>La Cumbre 2020 (Galápagos)</td><td>Mogi a 2,2 km (ΔV = −2,5 millones de m³) + Mogi somero a 1,6 km (+0,6 millones de m³) como dique simplificado</td><td>C</td><td>30 km, centro 0,37° S 91,55° O</td><td>Observaciones Sentinel-1 de la erupción de enero de 2020</td></tr>
+          </tbody>
+        </table></div>
+        <p class="caption">«Real simplificado» significa: misma zona y orden de magnitud que lo publicado, pero con una fuente idealizada. No son productos oficiales ni inversiones de datos.</p>
+      </details>
+
+      <details class="card metodos-card" id="m-calc-lab">
+        <summary><strong>4. Cómo calcula el Laboratorio</strong></summary>
+        <ol>
+          <li><b>Grilla:</b> un mapa de N × N celdas (N = 200 a 320 según el ejemplo) sobre la ventana en km.</li>
+          <li><b>Desplazamiento 3D del suelo</b> <code>(uE, uN, uZ)</code> en cada celda con el modelo del ejemplo, en un semiespacio elástico homogéneo (razón de Poisson ν = 0,25):
+            <ul>
+              <li><b>Mogi (1958):</b> fuente puntual esférica que se infla o desinfla (volcanes).</li>
+              <li><b>Okada (1985):</b> dislocación rectangular (fallas y sismos), verificada contra la implementación okada85 de Beauducel.</li>
+              <li><b>Compactación tipo Geertsma (1973):</b> suma de muchos núcleos de Mogi repartidos en una elipse poco profunda (acuíferos y salares). Los núcleos están a menos de media profundidad entre sí para evitar franjas falsas.</li>
+            </ul></li>
+          <li><b>Proyección a la línea de vista (LOS):</b> <code>dLOS = uE·lE + uN·lN + uZ·lU</code>, con el vector unitario de mirada calculado del rumbo de la órbita (ascendente ≈ −12°, descendente ≈ 192°) y del ángulo de incidencia θ (39° por defecto, ajustable). dLOS &gt; 0 = el suelo se acerca al satélite.</li>
+          <li><b>Relieve y agua:</b> en los ejemplos «real simplificado» se usa el relieve real y los lagos y el mar quedan sin datos (gris), porque el agua no conserva la fase entre dos pasadas del satélite. En los ficticios el relieve es inventado.</li>
+          <li><b>Ruido opcional:</b> atmósfera turbulenta (ruido fractal), atmósfera estratificada (proporcional a la altura del terreno), ruido blanco, y máscaras de mar y de decorrelación.</li>
+          <li><b>Fase:</b> <code>Δφ = 4π/λ · dLOS</code> (fase desenvuelta); la fase envuelta es <code>Δφ</code> llevada a [−π, π]. Una franja (vuelta completa de color) = λ/2 en LOS: 2,77 cm en banda C y 11,8 cm en banda L.</li>
+          <li><b>Vertical estimado:</b> <code>dV = dLOS / cos θ</code>, que solo es exacto si el movimiento es puramente vertical; por eso también se muestra el vertical y el este-oeste <b>reales del modelo</b>.</li>
+          <li><b>Amplitud simulada:</b> laderas que miran al satélite brillan más (escorzo) con moteado (speckle) multiplicativo.</li>
+        </ol>
+      </details>
+
+      <details class="card metodos-card" id="m-calc-reales">
+        <summary><strong>5. Cómo se procesan los datos reales</strong></summary>
+        <p><b>Lo hace LiCSAR (antes de que lleguen a la app):</b> corregistro de las imágenes Sentinel-1 en modo TOPS, formación del interferograma, eliminación de la fase topográfica con un DEM, filtrado, <b>desenvolvimiento de fase</b> (SNAPHU) y geocodificación a una grilla de latitud/longitud (~0,001°, unos 100 m). No incluye corrección atmosférica (por eso se ve la atmósfera).</p>
+        <p><b>Lo hace <code>herramientas/preparar_licsar.py</code>:</b></p>
+        <ol>
+          <li>Descarga los GeoTIFF del par (JASMIN o, si el par es antiguo, CEDA) o los lee de una carpeta.</li>
+          <li>Recorta la zona pedida (<code>--lat</code>, <code>--lon</code> o <code>--auto</code>).</li>
+          <li>Reduce la resolución promediando bloques de píxeles hasta ~520 píxeles de ancho (<i>multilooking</i>), ignorando los píxeles sin dato.</li>
+          <li>Convierte la fase a desplazamiento con la convención de LiCSBAS: <code>dLOS = −fase · λ/4π</code> (positivo = acercamiento al satélite).</li>
+          <li>Fija el cero: la mediana de la zona, o la mediana alrededor de un punto de referencia (<code>--ref</code>).</li>
+          <li>Con una segunda órbita (<code>--frame2/--par2</code>), remuestrea ambas a la misma grilla y resuelve, píxel a píxel, un sistema de 2 × 2 con los vectores de mirada E/U de LiCSAR para obtener el <b>vertical</b> y el <b>este-oeste</b> reales (se desprecia el norte, al que InSAR casi no es sensible).</li>
+          <li>Guarda todo como números enteros comprimidos en <code>datos-reales/interferogramas/&lt;id&gt;.js</code> (se abre sin servidor, con doble clic).</li>
+        </ol>
+        <p><b>Lo hace la app al mostrar</b> (<code>js/datos-reales.js</code>): rellena huecos pequeños por interpolación (opcional), aplica la máscara de coherencia elegida, vuelve a envolver la fase con los cm por vuelta que elijas, traza perfiles A → B, y calcula un modelo de Mogi directo (sin inversión automática) para comparar y ver el residuo datos − modelo.</p>
+      </details>
+
+      <details class="card metodos-card" id="m-repr">
+        <summary><strong>6. Cómo se representa</strong></summary>
+        <ul>
+          <li><b>Interferograma (fase envuelta):</b> paleta arcoíris <b>cíclica</b>; una vuelta completa de colores = una franja = λ/2 en LOS.</li>
+          <li><b>Desplazamiento (LOS, vertical, este-oeste):</b> paleta arcoíris con escala simétrica alrededor de cero; la barra de color indica los cm.</li>
+          <li><b>3D:</b> malla WebGL (Three.js) con <b>exactamente los mismos colores</b> que el mapa 2D. La altura puede ser el desplazamiento, la topografía o plana; la exageración vertical se ajusta. El sombreado es opcional porque altera los tonos.</li>
+          <li><b>Imagen satelital:</b> recortada al mismo recuadro que el interferograma (misma grilla en latitud/longitud), así la cortina, la mezcla y el cursor rojo sincronizado calzan punto a punto entre 2D, satélite y 3D.</li>
+          <li><b>Marcas en el mapa:</b> nombres de lugares (campo <code>lugares</code>), epicentro o centro de la fuente (<code>marcador</code>), punto de referencia (cuadro «0»), perfil A → B, escala en km, norte y flecha de la órbita con la dirección de mirada.</li>
+          <li><b>Pantalla completa:</b> cualquier vista 2D, satelital o 3D, con sus controles al costado.</li>
+        </ul>
+      </details>
+
+      <details class="card metodos-card" id="m-herr">
+        <summary><strong>7. Herramientas para agregar ejemplos</strong></summary>
+        <div class="tabla-scroll"><table class="tabla-fuentes">
+          <thead><tr><th>Script</th><th>Qué hace</th><th>Necesita</th></tr></thead>
+          <tbody>
+            <tr><td><code>herramientas/preparar_licsar.py</code></td><td>Descarga y convierte un interferograma de LiCSAR en un ejemplo de Datos reales, e imprime la plantilla para <code>catalogo.js</code></td><td><code>pip install numpy tifffile</code></td></tr>
+            <tr><td><code>herramientas/imagen_satelital.py</code></td><td>Crea la imagen satelital en color real de un ejemplo (<code>--id</code>) o de un ejemplo del Laboratorio (<code>--lab --centro LAT LON --km E</code>)</td><td><code>pip install numpy pillow</code></td></tr>
+            <tr><td><code>herramientas/relieve_laboratorio.py</code></td><td>Crea el relieve real y la máscara de lagos y mar de un ejemplo del Laboratorio (<code>--id --centro LAT LON --km E</code>); sin él se usa un relieve inventado</td><td><code>pip install numpy pillow</code></td></tr>
+            <tr><td><code>herramientas/foto_wikimedia.py</code></td><td>Busca fotos libres en Wikimedia Commons y arma las líneas del campo <code>fotos</code> con autor y licencia</td><td>Python estándar</td></tr>
+          </tbody>
+        </table></div>
+        <p class="caption">Dónde buscar frames y fechas: portal COMET-LiCS (<a href="https://comet.nerc.ac.uk/comet-lics-portal/" target="_blank" rel="noopener">comet.nerc.ac.uk/comet-lics-portal</a>) y lista de sismos de COMET (<a href="https://comet.nerc.ac.uk/earthquakes/" target="_blank" rel="noopener">comet.nerc.ac.uk/earthquakes</a>). Detalles en <code>README.md</code>.</p>
+      </details>
+
+      <details class="card metodos-card" id="m-lim">
+        <summary><strong>8. Limitaciones (importante)</strong></summary>
+        <ul>
+          <li>El Laboratorio no es un procesador InSAR: no usa imágenes SAR, órbitas reales ni geometría por píxel; las fuentes son idealizadas y el medio es elástico y homogéneo.</li>
+          <li>Los datos reales no tienen corrección atmosférica: en pares cortos o con poca deformación, la atmósfera puede dominar (Atacama 2026, Calama 2024, Laguna del Maule en 12 días).</li>
+          <li>El desenvolvimiento automático de LiCSAR puede fallar con muchas franjas o baja coherencia (Laguna del Maule en 2 años).</li>
+          <li>La banda C pierde coherencia con vegetación y nieve (volcanes del sur).</li>
+          <li>El «vertical estimado» supone movimiento solo vertical. El vertical real requiere dos órbitas.</li>
+          <li>El ajuste de Mogi es manual y no considera la topografía ni fuentes de otra forma.</li>
+          <li>Una imagen óptica (Sentinel-2) no muestra deformaciones de centímetros ni de decímetros: para eso existe InSAR.</li>
+        </ul>
+      </details>
+
+      <details class="card metodos-card" id="m-cred">
+        <summary><strong>9. Licencias, créditos y referencias</strong></summary>
+        <ul>
+          <li><b>Sentinel-1:</b> contiene datos Copernicus Sentinel-1 modificados (ESA). <b>COMET-LiCSAR</b>, licencia CC-BY 4.0: Lazecký, M. et al. (2020). LiCSAR: An automatic InSAR tool for measuring and monitoring tectonic and volcanic activity. <i>Remote Sensing</i>, 12(15), 2430.</li>
+          <li><b>Sentinel-2 cloudless 2024</b> — <a href="https://s2maps.eu" target="_blank" rel="noopener">s2maps.eu</a>, EOX IT Services GmbH (contiene datos Copernicus Sentinel-2 modificados). Licencia CC BY-NC-SA 4.0: uso educativo sin fines de lucro, citando la fuente.</li>
+          <li><b>Fotos:</b> Wikimedia Commons; autor y licencia en cada foto.</li>
+          <li><b>Sismos:</b> USGS Earthquake Hazards Program (ComCat).</li>
+          <li><b>Relieve del Laboratorio:</b> Terrain Tiles, AWS Open Data (Mapzen/Tilezen; compila SRTM, GMTED, ETOPO1 y otros), <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">registry.opendata.aws/terrain-tiles</a>.</li>
+          <li><b>Software:</b> Three.js (MIT) para el 3D; geotiff.js (MIT) para abrir GeoTIFF propios.</li>
+          <li><b>Modelos:</b> Mogi, K. (1958), Bull. Earthq. Res. Inst.; Okada, Y. (1985), BSSA 75(4); Geertsma, J. (1973), J. Petrol. Technol.</li>
+          <li><b>Casos chilenos (para profundizar):</b> Laguna del Maule: Feigl et al. (2014), Le Mével et al. (2015). Lazufre: Pritchard y Simons (2002, <i>Nature</i>), Froger et al. (2007), Henderson et al. (2017). Cordón Caulle: Jay et al. (2014, <i>EPSL</i>), Delgado et al. (2016). Calbuco: Delgado et al. (2017). Illapel 2015: Grandin et al. (2016), Melgar et al. (2016). Maule 2010: Tong et al. (2010), Vigny et al. (2011, <i>Science</i>).</li>
+          <li><b>Material de referencia general:</b> NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR.</li>
+        </ul>
+      </details>
     </section>
     <!-- GLOSARIO -->
     <section class="panel tab-panel" data-tab-panel="glosario" hidden>
@@ -683,15 +811,16 @@
   </main>
 
     <footer class="footer">
-    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-07c · terremotos chilenos, nombres de lugares y pantalla completa</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-07e · relieve y lagos reales en el Laboratorio, foto satelital en 3D</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
     <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="js/app.js?v=20261207c"></script>
-  <script src="datos-reales/catalogo.js?v=20261207c"></script>
-  <script src="js/datos-reales.js?v=20261207c"></script>
-  <script src="js/vista-real.js?v=20261207c"></script>
-  <script src="js/pantalla-completa.js?v=20261207c"></script>
+  <script src="js/app.js?v=20261207e"></script>
+  <script src="datos-reales/catalogo.js?v=20261207e"></script>
+  <script src="js/datos-reales.js?v=20261207e"></script>
+  <script src="js/vista-real.js?v=20261207e"></script>
+  <script src="js/pantalla-completa.js?v=20261207e"></script>
+  <script src="js/metodos.js?v=20261207e"></script>
 </body>
 </html>

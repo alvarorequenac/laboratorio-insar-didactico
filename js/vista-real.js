@@ -3,7 +3,7 @@
    Compara, con una cortina deslizante, el patrón InSAR dibujado sobre la
    imagen satelital en color real de la zona de cada ejemplo "real
    simplificado". Así el encuadre y la escala calzan píxel a píxel.
-   La casilla "Usar el mapa 2D puro" permite volver al mapa sintético.
+   La casilla "Usar el mapa 2D puro" muestra el mapa 2D del laboratorio a la izquierda.
    - Las imágenes están en datos-reales/imagenes/laboratorio/<id>.sat.js
    - Para crear o cambiar una:
        python herramientas/imagen_satelital.py --lab --id <id> --centro LAT LON --km <extentKm> [--x0 <x0Km>]
@@ -16,12 +16,12 @@
   let actual = null;
   let cortina = 0.5;                   // 0 = solo InSAR · 1 = solo satélite
   let opacidad = 0.62;                 // opacidad de los colores InSAR sobre la foto
-  let modoMapa = false;                // true = mapa 2D puro (relieve sintético); false = patrón InSAR sobre la foto real
+  let modoMapa = false;                // true = mapa 2D puro del laboratorio; false = patrón InSAR sobre la foto real
   let ocultoPara = null;               // ejemplo para el que el usuario cerró la tarjeta
   window.registrarImagenLab = function (id, o) {
     const img = new Image(), reg = { img, credito: o.credito || '', listo: false };
     IMG[id] = reg;
-    img.onload = () => { reg.listo = true; if (id === actual) pintar(); };
+    img.onload = () => { reg.listo = true; if (id === actual) { pintar(); if (window.refrescar3DLab) window.refrescar3DLab(); } };
     img.src = o.src;
   };
   function cargar(id) {
@@ -124,8 +124,8 @@
       c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(W - 30, 8, 22, 30); c.fillStyle = '#111'; c.font = 'bold 12px "Noto Sans", "Segoe UI", Arial, sans-serif'; c.fillText('N', W - 23, 22);
       c.beginPath(); c.moveTo(W - 19, 25); c.lineTo(W - 14, 35); c.lineTo(W - 24, 35); c.closePath(); c.fill();
       msg.textContent = modoMapa
-        ? 'Modo mapa 2D puro: el encuadre y la escala coinciden con la foto, pero el relieve y la costa del laboratorio son sintéticos, así que los cerros no calzan uno a uno. Desmarca la casilla para ver el patrón InSAR dibujado sobre la foto real.'
-        : 'El patrón InSAR del laboratorio está dibujado sobre la foto real de la misma zona (mismo encuadre y escala, norte arriba), así que ambos calzan píxel a píxel. Desliza la cortina para pasar de la foto con colores InSAR a la foto sola. El relieve del laboratorio es simplificado; la foto es la geografía real.';
+        ? 'Modo mapa 2D puro: mismo encuadre, escala, relieve y lagos reales que la foto. Desmarca la casilla para ver el patrón InSAR dibujado sobre la foto.'
+        : 'El patrón InSAR del laboratorio está dibujado sobre la foto real de la misma zona (mismo encuadre y escala, norte arriba), así que ambos calzan píxel a píxel. Desliza la cortina para pasar de la foto con colores InSAR a la foto sola. El relieve y los lagos del laboratorio son los reales (gris = agua, sin datos InSAR); la deformación es un modelo simplificado.';
       $('lab-real-credito').textContent = 'Imagen: ' + r.credito;
     } else {
       cv.hidden = true; $('lab-cortina-wrap').hidden = true; $('lab-real-credito').textContent = '';
@@ -138,6 +138,8 @@
     actual = id;
     const real = esReal(id);
     if (real) cargar(id);
+    const w3 = $('lab-sat3d-wrap'); if (w3) w3.hidden = !real;
+    const o3 = $('lab-sat3d-op-wrap'); if (o3) o3.hidden = !real || !($('lab-sat3d') || {}).checked;
     const card = $('lab-real-card');
     if (card) {
       // Al cambiar de ejemplo, vuelve a abrirse para los ejemplos reales
@@ -147,6 +149,15 @@
       boton();
     }
     pintar();
+  }
+  // Píxeles de la foto satelital remuestreada a la grilla N×N del laboratorio (para pintar el 3D)
+  const PIX = {};
+  function pixeles(id, N) {
+    const r = IMG[id]; if (!r || !r.listo) return null;
+    const k = id + '|' + N; if (PIX[k]) return PIX[k];
+    const c = document.createElement('canvas'); c.width = N; c.height = N;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(r.img, 0, 0, N, N);
+    return (PIX[k] = g.getImageData(0, 0, N, N).data);
   }
   function alternar(on) {
     mostrar(on === undefined ? $('lab-real-card').hidden : !!on);
@@ -187,6 +198,6 @@
     }
     if (typeof STATE !== 'undefined' && STATE.example) cambiar(STATE.example);
   }
-  window.VistaReal = { cambiar, alternar, refrescar: pintar };
+  window.VistaReal = { cambiar, alternar, refrescar: pintar, pixeles };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
