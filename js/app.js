@@ -34,7 +34,9 @@ function mogi(x, y, x0, y0, depthKm, dV) {
 
 // Compactación de un acuífero/reservorio somero (Geertsma): suma de núcleos de deformación
 // repartidos en una elipse de semiejes a, b (km) a una profundidad dada. dV total (negativo = compacta).
-function compaction(x, y, cx, cy, a, b, depthKm, dV, n = 18) {
+function compaction(x, y, cx, cy, a, b, depthKm, dV, n) {
+  // núcleos separados menos de ~media profundidad: si no, aparecen "peines" artificiales
+  if (!n) n = Math.max(18, Math.min(44, Math.ceil(2 * Math.max(a, b) / (0.5 * depthKm))));
   let e = 0, nn = 0, z = 0;
   let wsum = 0;
   const pts = [];
@@ -205,7 +207,7 @@ const EXAMPLES = {
     caption: 'Ejemplo ficticio: un acuífero a ~0.8 km de profundidad se compacta al extraer agua (modelo de núcleos de deformación tipo Geertsma). El suelo baja ~8 cm en un año y los bordes se mueven hacia el centro de la cubeta.',
     interp: 'La subsidencia por acuíferos suele ser ancha, de bordes suaves y con forma de la cuenca sedimentaria. Velocidades de centímetros por año son comunes en ciudades que sobreexplotan sus acuíferos.',
     topo: (x, y) => topoFlat(x, y, 0.55) + 0.25 * Math.max(0, fbm(x / 10, y / 10, 5)),
-    model: (x, y) => compaction(x, y, 0, -1, 6.5, 3.8, 0.8, -4.0e6, 12),
+    model: (x, y) => compaction(x, y, 0, -1, 6.5, 3.8, 0.8, -4.0e6),
   },
   fault: {
     id: 'fault', height3d: 'uz', name: 'Ficticio: Terremoto en falla inversa ciega (Mw 6.5)', type: 'Ficticio', pill: 'Ficticio · Okada',
@@ -281,6 +283,7 @@ const EXAMPLES = {
   laguna_maule: {
     id: 'laguna_maule', name: 'Real simplificado: Laguna del Maule (Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 50, lambdaCm: S1,
+    geo: [-36.08, -70.53], lugares: [[-36.03, -70.48, 'Laguna del Maule'], [-36.08, -70.53, 'Centro del alzamiento'], [-35.98, -70.39, 'Paso Pehuenche'], [-36.25, -70.30, 'ARGENTINA'], [-36.25, -70.75, 'CHILE']],
     desc: 'Uno de los alzamientos volcánicos más rápidos del mundo: ~25 cm/año desde 2007.',
     caption: 'Real simplificado: Laguna del Maule (Región del Maule). InSAR ha medido alzamientos de ~20–25 cm/año desde 2007, atribuidos a la intrusión de magma a ~5 km de profundidad. Aquí: fuente de Mogi a 5 km con ~0.026 km³ en un año. Valores aproximados; no es producto oficial.',
     interp: 'Un alzamiento de 25 cm en banda C produce ~9 franjas: por eso Laguna del Maule se ve como un "ojo de buey" de muchos anillos. Es un caso de estudio mundial de un sistema riolítico en inflación.',
@@ -290,15 +293,17 @@ const EXAMPLES = {
   lazufre: {
     id: 'lazufre', name: 'Real simplificado: Lazufre (Lastarria–Cordón del Azufre, Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 100, lambdaCm: S1,
+    geo: [-25.25, -68.50], lugares: [[-25.168, -68.507, 'Volcán Lastarria'], [-25.33, -68.52, 'Cordón del Azufre'], [-25.25, -68.50, 'Centro del alzamiento'], [-25.30, -68.20, 'ARGENTINA'], [-25.30, -68.85, 'CHILE']],
     desc: 'Alzamiento muy amplio (~45 km) descubierto con InSAR a fines de los 90.',
     caption: 'Real simplificado: Lazufre (frontera Chile–Argentina). Se eleva ~3 cm/año sobre un área de ~45 km por una fuente profunda (~10–15 km). Aquí: 4 años acumulados (~12 cm) con Mogi a 12 km, más una pequeña fuente somera bajo el volcán Lastarria. Valores aproximados; no es producto oficial.',
     interp: 'Fíjate en lo ANCHO del patrón y lo separadas que están las franjas: fuente profunda = deformación suave y extensa. La señal pequeña de Lastarria (somera) es estrecha: profundidad y ancho del patrón van de la mano.',
-    topo: (x, y) => topoVolcano(x, y, 15, 15, 1.9, 5, 3.8) + 0.5 * Math.max(0, fbm(x / 20, y / 20, 71)),
-    model: (x, y) => { const a = mogi(x, y, 0, 0, 12, 7.2e7), b = mogi(x, y, 15, 15, 1.0, 2e5); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    topo: (x, y) => topoVolcano(x, y, -0.7, 9, 1.9, 5, 3.8) + 0.5 * Math.max(0, fbm(x / 20, y / 20, 71)),
+    model: (x, y) => { const a = mogi(x, y, 0, 0, 12, 7.2e7), b = mogi(x, y, -0.7, 9, 1.0, 2e5); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
   },
   cordon_caulle: {
     id: 'cordon_caulle', name: 'Real simplificado: Cordón Caulle, erupción 2011 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 50, lambdaCm: S1,
+    geo: [-40.52, -72.15], lugares: [[-40.59, -72.12, 'Volcán Puyehue'], [-40.52, -72.17, 'Fisura 2011 (Cordón Caulle)'], [-40.68, -72.40, 'Lago Puyehue'], [-40.40, -71.90, 'ARGENTINA']],
     desc: 'Deflación durante la erupción riolítica de 2011–2012.',
     caption: 'Real simplificado: Cordón Caulle (Región de Los Ríos). Durante la erupción de 2011–2012 el reservorio perdió volumen y la superficie se hundió del orden de decenas de cm. Aquí: Mogi a 5 km con -0.02 km³ (~19 cm de subsidencia). Valores aproximados; no es producto oficial.',
     interp: 'Al salir el magma la superficie baja: las franjas son concéntricas como en una inflación, pero avanzan en sentido contrario (mira el perfil). El signo de la deformación se lee en el sentido en que cambian los colores.',
@@ -308,6 +313,7 @@ const EXAMPLES = {
   calbuco: {
     id: 'calbuco', name: 'Real simplificado: Volcán Calbuco, erupción 2015 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Mogi',
     extentKm: 50, lambdaCm: S1,
+    geo: [-41.33, -72.61], lugares: [[-41.33, -72.618, 'Volcán Calbuco'], [-41.18, -72.78, 'Lago Llanquihue'], [-41.29, -72.38, 'Ensenada'], [-41.47, -72.53, 'Lago Chapo']],
     desc: 'Deflación co-eruptiva de una cámara profunda en abril de 2015.',
     caption: 'Real simplificado: Calbuco (Región de Los Lagos). Durante la erupción de abril de 2015 InSAR registró subsidencia de varios centímetros por el vaciamiento de un reservorio a ~8–10 km. Aquí: Mogi a 9 km con -0.04 km³ (~12 cm). Valores aproximados; no es producto oficial.',
     interp: 'Fuente profunda = patrón ancho y suave aunque el volcán sea un cono estrecho. Activa "Altura 3D: topografía" para ver el cono con la deformación drapeada encima.',
@@ -317,6 +323,7 @@ const EXAMPLES = {
   illapel: {
     id: 'illapel', height3d: 'uz', name: 'Real simplificado: Terremoto de Illapel 2015, Mw 8.3 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
     extentKm: 200, x0Km: 58, lambdaCm: ALOS, coastX: ILLAPEL_COAST, gridN: 320,
+    geo: [-31.60, -71.02], lugares: [[-31.63, -71.17, 'Illapel'], [-31.78, -70.97, 'Salamanca'], [-31.18, -71.00, 'Combarbalá'], [-32.00, -70.75, 'Petorca'], [-31.40, -71.46, 'Canela (costa)'], [-31.50, -70.25, 'ARGENTINA →']],
     desc: 'Megaterremoto de subducción: la costa se movió ~1.5 m al oeste.',
     caption: 'Real simplificado: terremoto de Illapel (16-09-2015, Mw 8.3). Modelo de Okada: falla de subducción de 200 × 110 km, manteo 19°, 4 m de deslizamiento inverso. Norte arriba. La ventana empieza en la costa (borde izquierdo) y se adentra 200 km hacia la cordillera; la fosa queda 80 km mar adentro. Banda L (ALOS-2). Valores aproximados; no es producto oficial.',
     interp: 'Cerca de la costa domina el movimiento horizontal hacia el oeste (~1.5 m): en órbita ascendente el satélite mira desde el oeste y "ve" ese movimiento como un gran acercamiento. Cambia a órbita descendente: el mismo terremoto produce un interferograma muy distinto.',
@@ -326,6 +333,7 @@ const EXAMPLES = {
   maule2010: {
     id: 'maule2010', height3d: 'uz', name: 'Real simplificado: Terremoto del Maule 2010, Mw 8.8 (Chile)', type: 'Real simplificado', pill: 'Real Chile · Okada',
     extentKm: 260, x0Km: 140, lambdaCm: ALOS, coastX: MAULE_COAST, gridN: 320,
+    geo: [-35.90, -71.75], lugares: [[-35.43, -71.66, 'Talca'], [-35.85, -71.59, 'Linares'], [-34.98, -71.24, 'Curicó'], [-36.06, -70.50, 'Laguna del Maule'], [-35.47, -69.58, 'Malargüe (Arg.)'], [-36.42, -71.95, 'Parral'], [-35.33, -70.38, 'frontera']],
     desc: 'El 27-F: ruptura de ~460 km; alzamiento costero y subsidencia hacia el interior.',
     caption: 'Real simplificado: terremoto del Maule (27-02-2010, Mw 8.8). Modelo de Okada: falla de 460 × 145 km con rumbo N18°E, manteo 18° y 7 m de deslizamiento medio. Banda L (ALOS/PALSAR), como los interferogramas usados en los estudios del 27-F. La costa se alza y el interior se hunde. Valores aproximados; no es producto oficial.',
     interp: 'Sigue el perfil de oeste a este: la línea de alzamiento cero separa la costa que sube del valle que baja, como se observó en Arauco (alzamiento) y en zonas costeras al norte (subsidencia). Las decenas de franjas reflejan metros de desplazamiento.',
@@ -335,17 +343,19 @@ const EXAMPLES = {
   atacama: {
     id: 'atacama', name: 'Real simplificado: Salar de Atacama, subsidencia (Chile)', type: 'Real simplificado', pill: 'Real Chile · compactación',
     extentKm: 60, lambdaCm: S1,
+    geo: [-23.58, -68.35], lugares: [[-23.58, -68.38, 'Extracción de salmuera (aprox.)'], [-23.68, -68.07, 'Peine'], [-23.45, -68.32, 'Núcleo de halita'], [-23.80, -68.55, 'Cordillera de Domeyko']],
     desc: 'Subsidencia lenta en el núcleo del salar asociada a extracción de fluidos.',
-    caption: 'Real simplificado: Salar de Atacama. Estudios InSAR reportan subsidencia del orden de 1–2 cm/año en el núcleo del salar asociada a extracción de salmuera. Aquí: 2 años con dos zonas de compactación a ~0.5 km. Topografía casi plana (~2300 m s.n.m.). Valores aproximados; no es producto oficial.',
+    caption: 'Real simplificado: Salar de Atacama (Región de Antofagasta), centro 23,58° S, 68,35° O. Estudios InSAR reportan subsidencia de ~1–2 cm/año en el núcleo de halita del sur del salar, donde se bombea salmuera para producir litio. Aquí: 2 años, con una zona de compactación grande (pozos del sector oeste-centro) y otra menor al sur, a ~0,8 km de profundidad. Ubicación y magnitudes aproximadas.',
     interp: 'Deformaciones pequeñas (pocos cm) producen pocas franjas: aquí el ruido atmosférico pesa mucho. Prueba subir el ruido: en casos reales se promedian muchos interferogramas (series de tiempo) para separar la señal.',
     topo: (x, y) => 2.3 + 0.02 * fbm(x / 5, y / 5, 91) + 1.5 / (1 + Math.exp(-(x - 22) / 3)) + 0.6 / (1 + Math.exp((x + 24) / 3)),
-    model: (x, y) => { const a = compaction(x, y, -3, -4, 9, 5, 0.5, -3.4e6, 12), b = compaction(x, y, 6, 8, 4, 3, 0.4, -6e5, 9); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    model: (x, y) => { const a = compaction(x, y, -3, 0, 7, 5, 0.8, -1.6e6), b = compaction(x, y, 3, -9, 4, 3, 0.8, -4e5); return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
   },
 
   // ---------- Otros ----------
   real: {
     id: 'real', name: 'Real simplificado: Volcán La Cumbre, Galápagos (2020)', type: 'Real simplificado', pill: 'Real simplificado',
     extentKm: 30, lambdaCm: S1,
+    geo: [-0.37, -91.55], lugares: [[-0.37, -91.55, 'Caldera de La Cumbre'], [-0.30, -91.42, 'Isla Fernandina (costa NE)']],
     desc: 'Erupción de enero de 2020 en Isla Fernandina: subsidencia de la caldera y alzamiento por un dique.',
     caption: 'Real simplificado inspirado en observaciones Sentinel-1 de la erupción de La Cumbre (Fernandina, 2020): la caldera se hundió por deflación de un reservorio somero (~2 km) y un flanco se alzó por la intrusión de un dique. Valores aproximados; no es producto oficial.',
     interp: 'Dos fuentes de distinto signo y profundidad: la deflación somera produce franjas concentradas en la caldera; el dique, un lóbulo de alzamiento estrecho en el flanco.',
@@ -733,6 +743,7 @@ function renderMap() {
   drawColorbar(view, scale);
   updateMapText(view);
   drawProfile();
+  if (window.VistaReal) window.VistaReal.refrescar();
   if (tabVisible('los') || tabVisible('comparar')) renderExtraPanels();
 }
 
@@ -743,6 +754,30 @@ function profileLine() {
   const j = profileRow();
   return [[0, j], [N - 1, j]];
 }
+// Nombres de lugares para los ejemplos reales simplificados (campo geo + lugares en EXAMPLES)
+function lugarAPixel(ex, lat, lon, W, H) {
+  const E = ex.extentKm, x0 = ex.x0Km || 0, kx = 111.32 * Math.cos(ex.geo[0] * DEG), ky = 111.32;
+  const x = (lon - ex.geo[1]) * kx, y = (lat - ex.geo[0]) * ky;
+  return [(x - (x0 - E / 2)) / E * W, (E / 2 - y) / E * H];
+}
+function dibujarLugaresLab(ctx, W, H, ex) {
+  ex = ex || EXAMPLES[STATE.example];
+  if (!ex || !ex.geo || !ex.lugares) return;
+  const f = Math.max(11, Math.round(W / 55));
+  ctx.save(); ctx.font = `600 ${f}px "Noto Sans", "Segoe UI", Arial, sans-serif`;
+  for (const [lat, lon, t] of ex.lugares) {
+    const [x, y] = lugarAPixel(ex, lat, lon, W, H);
+    if (x < 0 || y < 0 || x > W || y > H) continue;
+    const mayus = t === t.toUpperCase();
+    if (!mayus) { ctx.beginPath(); ctx.arc(x, y, f * 0.35, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#111'; ctx.stroke(); }
+    const tw = ctx.measureText(t).width, tx = Math.min(Math.max(x + (mayus ? -tw / 2 : f * 0.6), 2), W - tw - 6), ty = y + f * 0.35;
+    ctx.fillStyle = mayus ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.85)'; ctx.fillRect(tx - 3, ty - f, tw + 6, f * 1.35);
+    ctx.fillStyle = '#111'; ctx.fillText(t, tx, ty);
+  }
+  ctx.restore();
+}
+window.dibujarLugaresLab = dibujarLugaresLab;
+
 function drawMapOverlay() {
   const canvas = dom.mapCanvas;
   if (!canvas || !MapCache.off || !STATE.data) return;
@@ -760,6 +795,7 @@ function drawMapOverlay() {
   if (STATE.profileAB) { pt(A, 'A'); pt(B, 'B'); }
   else { ctx.fillStyle = 'rgba(31,41,51,0.85)'; ctx.font = '600 20px "Noto Sans", "Segoe UI", Arial, sans-serif'; ctx.fillText('perfil · clic en 2 puntos para trazar otro', 10, Math.max(22, A[1] * sy - 8)); }
   if (STATE.profilePending) pt(STATE.profilePending, 'A');
+  dibujarLugaresLab(ctx, W, H);
 
   if (STATE.profilePending && STATE.hover) {
     ctx.save(); ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,28,34,0.8)';

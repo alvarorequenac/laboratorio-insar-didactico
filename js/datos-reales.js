@@ -18,7 +18,7 @@
     vista: 'wrapped', cicloCm: 2.77, umbralCc: 0, invertir: false,
     rangoCm: null, clic: 'perfil', perfil: null, ref: null, pend: null,
     altura3d: 'topo', exag: 3, sombra: true,
-    refCampo: {}, mogi: null, rellenar: true, mezcla: 0, sat3d: false, cmp: false, cursor: null, cortina: 0.5,
+    refCampo: {}, mogi: null, rellenar: true, mezcla: 0, sat3d: false, sat3dOp: 0.5, cmp: true, cursor: null, cortina: 0.5,
   };
   const NU = 0.25;   // razón de Poisson para el modelo de Mogi
   const $ = (id) => document.getElementById(id);
@@ -261,7 +261,8 @@
     const cv = $('real-map'); if (!cv || !R.d) return;
     const d = R.d, sc = pintarImagen();
     // proporción real en km (1° de longitud es más corto que 1° de latitud)
-    const W = cv.clientWidth || 640; const H = Math.round(W * (d.h * d.dyKm) / (d.w * d.dxKm));
+    const ar = (d.h * d.dyKm) / (d.w * d.dxKm);
+    const W = (window.anchoPantallaCompleta && window.anchoPantallaCompleta(cv, ar)) || cv.clientWidth || 640; const H = Math.round(W * ar);
     const dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
     const ctx = cv.getContext('2d');
@@ -295,8 +296,13 @@
   }
   function dibujarCmp() {
     const cv = $('real-cmp-canvas'), S = sat(), d = R.d; if (!cv || !d) return;
-    $('real-cmp-vacio').hidden = !!S; cv.hidden = !S; $('real-cortina-wrap').hidden = !S; if (!S) return;
-    const W = cv.clientWidth || 400, H = Math.round(W * (d.h * d.dyKm) / (d.w * d.dxKm)), dpr = window.devicePixelRatio || 1;
+    $('real-cmp-vacio').hidden = !!S; cv.hidden = !S; $('real-cortina-wrap').hidden = !S; if (!S) {
+      const I = (R.item && IMAGENES[R.item.id]) || {};
+      $('real-cmp-vacio').textContent = I.pend ? 'Cargando imagen satelital…' : 'Este ejemplo no tiene imagen satelital (créala con herramientas/imagen_satelital.py).';
+      return;
+    }
+    const ar = (d.h * d.dyKm) / (d.w * d.dxKm);
+    const W = (window.anchoPantallaCompleta && window.anchoPantallaCompleta(cv, ar)) || cv.clientWidth || 400, H = Math.round(W * ar), dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = true;
     ctx.drawImage(S.img, 0, 0, W, H); capas(ctx, W, H);
@@ -349,12 +355,12 @@
     const fake = { clientX: 0, clientY: 0, currentTarget: null }, m = $('real-map').getBoundingClientRect();
     fake.clientX = m.left + px / R.d.w * m.width; fake.clientY = m.top + py / R.d.h * m.height; inspeccionar(fake);
   }
-  function alternarCmp(on) {
-    R.cmp = on === undefined ? !R.cmp : on;
+  function alternarCmp(on, scroll) {
+    R.cmp = on === undefined ? !R.cmp : !!on;
     $('real-cmp-card').hidden = !R.cmp; document.querySelector('.real-views').classList.toggle('tres', R.cmp); document.querySelector('.real-layout').classList.toggle('cmp', R.cmp);
     const b = $('real-cmp-btn'); b.textContent = R.cmp ? '✕ Cerrar comparación' : '🔍 Vista comparativa'; b.setAttribute('aria-pressed', String(R.cmp));
     if (R.d) { dibujarMapa(); V3.dirty = true; }
-    if (R.cmp) document.querySelector('.real-views').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (R.cmp && scroll !== false) document.querySelector('.real-views').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   // perfil, referencia, marcador, centro de Mogi, escala y norte (se usan en el mapa y en la imagen satelital)
   function capas(ctx, W, H) {
@@ -369,6 +375,20 @@
     }
     // referencia
     if (R.ref) { const [x, y] = geo(R.ref[0], R.ref[1]).map((v, j) => v * (j ? ky : k)); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 6, y - 6, 12, 12); ctx.strokeRect(x - 6, y - 6, 12, 12); ctx.fillStyle = '#111'; ctx.font = 'bold 11px system-ui'; ctx.fillText('0', x - 3, y + 4); }
+    // lugares de referencia (catálogo: lugares: [[lat, lon, 'Nombre'], ...]; en MAYÚSCULAS = país, sin punto)
+    const L = (R.item && R.item.lugares) || [];
+    if (L.length) {
+      const f = Math.max(11, Math.round(W / 60)); ctx.save(); ctx.font = '600 ' + f + 'px system-ui';
+      L.forEach(([la, lo, t]) => {
+        const [x, y] = geo(la, lo).map((v, j) => v * (j ? ky : k)); if (x < 0 || y < 0 || x > W || y > H) return;
+        const mayus = t === t.toUpperCase();
+        if (!mayus) { ctx.beginPath(); ctx.arc(x, y, f * 0.35, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#111'; ctx.stroke(); }
+        const tw = ctx.measureText(t).width, tx = clamp(x + (mayus ? -tw / 2 : f * 0.6), 2, W - tw - 6), ty = y + f * 0.35;
+        ctx.fillStyle = mayus ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.85)'; ctx.fillRect(tx - 3, ty - f, tw + 6, f * 1.35);
+        ctx.fillStyle = '#111'; ctx.fillText(t, tx, ty);
+      });
+      ctx.restore();
+    }
     // marcador
     const m = R.item && R.item.marcador;
     if (m) { const [x, y] = geo(m[0], m[1]).map((v, j) => v * (j ? ky : k)); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4.5, y + 3.5); ctx.lineTo(x - 4.5, y + 3.5); ctx.closePath(); ctx.fill();
@@ -557,12 +577,16 @@
       pos.setY(v, y);
     }
     g.computeVertexNormals();
-    // textura: mismos colores del mapa 2D (+ sombreado opcional)
-    const S = sat(), usaSat = (R.vista === 'sat' || R.sat3d) && S;
-    const tex = document.createElement('canvas'); tex.width = usaSat ? S.img.naturalWidth : d.w; tex.height = usaSat ? S.img.naturalHeight : d.h; const tc = tex.getContext('2d');
-    if (usaSat) tc.drawImage(S.img, 0, 0);
-    else { tc.drawImage(imgCanvas, 0, 0); if (S && R.mezcla > 0) { tc.globalAlpha = R.mezcla; tc.drawImage(S.img, 0, 0, d.w, d.h); tc.globalAlpha = 1; } }
-    if (R.sombra && d.hgt && !usaSat) {
+    // textura: mismos colores del mapa 2D (+ imagen satelital con opacidad ajustable + sombreado opcional)
+    const S = sat(), soloSat = R.vista === 'sat' && S, op = clamp(R.sat3dOp, 0, 1);
+    const tex = document.createElement('canvas'); tex.width = soloSat ? S.img.naturalWidth : d.w; tex.height = soloSat ? S.img.naturalHeight : d.h; const tc = tex.getContext('2d');
+    if (soloSat) tc.drawImage(S.img, 0, 0);
+    else {
+      tc.drawImage(imgCanvas, 0, 0);
+      if (S && R.mezcla > 0) { tc.globalAlpha = R.mezcla; tc.drawImage(S.img, 0, 0, d.w, d.h); tc.globalAlpha = 1; }
+      if (S && R.sat3d && op > 0) { tc.globalAlpha = op; tc.drawImage(S.img, 0, 0, d.w, d.h); tc.globalAlpha = 1; }
+    }
+    if (R.sombra && d.hgt && !soloSat) {
       const im = tc.getImageData(0, 0, d.w, d.h);
       for (let y = 1; y < d.h - 1; y++) for (let x = 1; x < d.w - 1; x++) {
         const i = y * d.w + x;
@@ -572,7 +596,7 @@
       }
       tc.putImageData(im, 0, 0);
     }
-    if (!usaSat && R.vista !== 'hgt' && R.vista !== 'cc') {   // sin dato (agua, fuera del frame) = transparente en 3D
+    if (!soloSat && R.vista !== 'hgt' && R.vista !== 'cc') {   // sin dato (agua, fuera del frame) = transparente en 3D
       const im = tc.getImageData(0, 0, d.w, d.h);
       for (let i = 0; i < d.w * d.h; i++) if (d.unw[i] !== d.unw[i]) im.data[i * 4 + 3] = 0;
       tc.putImageData(im, 0, 0);
@@ -662,7 +686,7 @@
   function redibujar(tambien3d) { if (!R.d) return; dibujarMapa(); if (tambien3d !== false) construir3D(); }
   function elegir(item) {
     R.item = item; msg('Cargando ' + item.titulo + '...'); cargarImagen(item);
-    const sel = $('real-select'); if (sel) sel.value = item.id; tarjeta(item);
+    const sel = $('real-select'); if (sel) sel.value = item.id; tarjeta(item); marcarQuick();
     cargar(item, (d) => {
       msg(''); R.d = d; aplicarRelleno();
       R.vista = item.vista || 'wrapped'; R.cicloCm = item.cicloCm || 2.77; R.invertir = false; R.umbralCc = item.umbralCc || 0; R.mezcla = 0;
@@ -680,6 +704,9 @@
     ['modelo', 'residuo'].forEach((k) => { const o = $('real-vista').querySelector(`option[value="${k}"]`); if (o) o.disabled = !(R.mogi && R.mogi.on); });
     { const o = $('real-vista').querySelector('option[value="sat"]'); if (o) o.disabled = !sat(); }
     $('real-mezcla-wrap').hidden = !sat(); $('real-sat3d').disabled = !sat(); $('real-sat3d').checked = R.sat3d && !!sat(); $('real-ver-sat').disabled = !sat(); $('real-mezcla').value = R.mezcla; $('real-mezcla-val').textContent = Math.round(R.mezcla * 100) + ' %';
+    const opw = $('real-sat3d-op-wrap'); if (opw) opw.hidden = !sat();
+    const ops = $('real-sat3d-op'); if (ops) { ops.disabled = !sat(); ops.value = Math.round(R.sat3dOp * 100); }
+    const opv = $('real-sat3d-op-val'); if (opv) opv.textContent = Math.round(R.sat3dOp * 100) + ' %';
     const g = $('real-grupo-descomp'); if (g) g.hidden = !R.d.campo.vertical;
     sincronizarMogi();
   }
@@ -696,19 +723,52 @@
       (it.fuente ? `<p class="real-src">Fuente: ${it.fuente}</p>` : '');
   }
   const TIPOS = { volcan: 'Volcán', sismo: 'Sismo', subsidencia: 'Subsidencia', ruido: 'Atmósfera / ruido', propio: 'Archivo propio' };
+  // Orden de los grupos del menú (campo «region» de cada ejemplo del catálogo). Los grupos que no están aquí van al final.
+  const ORDEN_GRUPOS = ['Chile · terremotos', 'Chile · volcanes y otros', 'Otros países · terremotos', 'Otros países · volcanes y otros', 'Mis archivos'];
+  function quickSismos(cat) {
+    const box = $('real-quick'); if (!box) return;
+    const sismos = cat.filter((it) => it.tipo === 'sismo');
+    box.innerHTML = '';
+    box.hidden = !sismos.length;
+    if (!sismos.length) return;
+    const lbl = document.createElement('span');
+    lbl.className = 'real-quick-label'; lbl.textContent = 'Terremotos reales:';
+    box.appendChild(lbl);
+    sismos.forEach((it) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ghost small real-quick-btn'; b.dataset.id = it.id;
+      b.setAttribute('aria-pressed', 'false');
+      b.textContent = it.corto || it.titulo; b.title = it.titulo;
+      b.addEventListener('click', () => elegir(it));
+      box.appendChild(b);
+    });
+  }
+  function marcarQuick() {
+    const btns = document.querySelectorAll('#real-quick .real-quick-btn');
+    for (const b of btns) {
+      const on = !!R.item && b.dataset.id === R.item.id;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    }
+  }
   function lista() {
     const sel = $('real-select'); if (!sel) return;
     const cat = (window.CATALOGO_REAL || []).filter((x) => !x.oculto);
     const grupos = {};
-    cat.forEach((it) => { const g = it.region || (/chile/i.test(it.lugar || '') ? 'Chile' : it.tipo === 'propio' ? 'Mis archivos' : 'Otros países'); (grupos[g] = grupos[g] || []).push(it); });
+    cat.forEach((it) => { const g = it.region || (it.tipo === 'propio' ? 'Mis archivos' : (/chile/i.test(it.lugar || '') ? 'Chile' : 'Otros países') + (it.tipo === 'sismo' ? ' · terremotos' : ' · volcanes y otros')); (grupos[g] = grupos[g] || []).push(it); });
     sel.innerHTML = '';
-    Object.keys(grupos).forEach((g) => {
-      const og = document.createElement('optgroup'); og.label = g;
-      grupos[g].forEach((it) => { const o = document.createElement('option'); o.value = it.id; o.textContent = it.titulo; og.appendChild(o); });
-      sel.appendChild(og);
-    });
+    Object.keys(grupos)
+      .sort((a, b) => {
+        const ia = ORDEN_GRUPOS.indexOf(a), ib = ORDEN_GRUPOS.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      })
+      .forEach((g) => {
+        const og = document.createElement('optgroup'); og.label = g;
+        grupos[g].forEach((it) => { const o = document.createElement('option'); o.value = it.id; o.textContent = it.titulo; og.appendChild(o); });
+        sel.appendChild(og);
+      });
     if (!cat.length) { const o = document.createElement('option'); o.textContent = 'No hay ejemplos en datos-reales/catalogo.js'; sel.appendChild(o); }
-    if (R.item) sel.value = R.item.id;
+    if (R.item) sel.value = R.item.id; else if (cat.length) sel.value = cat[0].id;
+    quickSismos(cat); marcarQuick();
   }
   function tarjeta(it) {
     const c = $('real-card'); if (!c) return;
@@ -796,7 +856,7 @@
     $('real-export').addEventListener('click', exportar);
     const map = $('real-map');
     map.addEventListener('mousemove', inspeccionar);
-    const seguir = (e) => { const p = enMapa(e); ponerCursor([p.px, p.py]); };
+    const seguir = (e) => { if (!R.d) return; const p = enMapa(e); ponerCursor([p.px, p.py]); };
     map.addEventListener('mousemove', seguir); map.addEventListener('mouseleave', () => ponerCursor(null));
     const cmpc = $('real-cmp-canvas');
     cmpc.addEventListener('mousemove', inspeccionar); cmpc.addEventListener('mousemove', seguir); cmpc.addEventListener('click', clicMapa);
@@ -808,6 +868,13 @@
     $('real-mezcla').addEventListener('input', (e) => { R.mezcla = +e.target.value; $('real-mezcla-val').textContent = Math.round(R.mezcla * 100) + ' %'; redibujar(false); clearTimeout(R.t3); R.t3 = setTimeout(construir3D, 250); });
     ['real-sat-a', 'real-sat-b'].forEach((id) => { const c = $(id); c.addEventListener('mousemove', inspeccionar); c.addEventListener('click', clicMapa); });
     $('real-sat3d').addEventListener('change', (e) => { R.sat3d = e.target.checked; construir3D(); });
+    const ops = $('real-sat3d-op');
+    if (ops) ops.addEventListener('input', (e) => {
+      R.sat3dOp = +e.target.value / 100;
+      $('real-sat3d-op-val').textContent = Math.round(R.sat3dOp * 100) + ' %';
+      if (!R.sat3d) { R.sat3d = true; $('real-sat3d').checked = true; }
+      clearTimeout(R.t3); R.t3 = setTimeout(construir3D, 120);
+    });
     $('real-ver-sat').addEventListener('click', () => { const box = $('real-realidad'); box.open = true; panelRealidad(); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $('real-realidad').addEventListener('toggle', () => { if ($('real-realidad').open) panelRealidad(); });
     const drop = $('real-drop');
@@ -815,6 +882,8 @@
     ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
     drop.addEventListener('drop', (e) => archivosPropios(e.dataTransfer.files));
     window.addEventListener('resize', () => { if (R.d) { dibujarMapa(); V3.dirty = true; } });
+    // La comparación parte abierta (se puede cerrar y volver a abrir con el botón)
+    alternarCmp(R.cmp, false);
     // al abrir la pestaña: cargar el primer ejemplo
     const abrir = () => { setTimeout(() => { if (!R.item) { const c = (window.CATALOGO_REAL || []).filter((x) => !x.oculto); if (c.length) elegir(c[0]); } else { dibujarMapa(); V3.dirty = true; } }, 30); };
     document.querySelectorAll('[data-tab="reales"]').forEach((b) => b.addEventListener('click', abrir));

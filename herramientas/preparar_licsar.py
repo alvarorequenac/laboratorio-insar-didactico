@@ -51,7 +51,12 @@ def bajar(rel, destino):
     if os.path.exists(destino):
         return destino
     for b in BASES:
-        url = b + "/" + rel
+        # el archivo CEDA (pares antiguos) no usa la carpeta "interferograms/"
+        r = rel
+        if "ceda" in b:   # CEDA: pista con 2 dígitos ("03") y sin la carpeta "interferograms/"
+            pista, resto = r.split("/", 1)
+            r = pista.zfill(2) + "/" + resto.replace("/interferograms/", "/")
+        url = b + "/" + r
         try:
             print("descargando", url)
             urllib.request.urlretrieve(url, destino)

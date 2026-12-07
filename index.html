@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261205l">
+  <link rel="stylesheet" href="css/styles.css?v=20261207c">
 </head>
 <body>
   <div class="bg-orbit"></div>
@@ -292,11 +292,18 @@
 
           <div class="card canvas-card" id="lab-real-card" hidden>
             <div class="card-head">
-              <h3>Cómo se ve en la realidad (satélite, color real)</h3>
+              <h3>La zona real con el InSAR encima (satélite, color real)</h3>
               <div class="pill" id="lab-real-pill"></div>
               <button type="button" class="btn ghost small" id="lab-real-cerrar">Ocultar</button>
             </div>
-            <canvas id="lab-real-canvas" class="lab-real-canvas"></canvas>
+            <canvas id="lab-cmp-canvas" class="lab-real-canvas" aria-label="Comparación por cortina entre el patrón InSAR y la imagen satelital"></canvas>
+            <div class="real-ctl" id="lab-cortina-wrap" hidden>
+              <label>Cortina: ◀ InSAR sobre la foto · solo satélite ▶</label>
+              <input type="range" id="lab-cortina" min="0" max="100" step="1" value="50">
+              <label>Opacidad del InSAR sobre la foto: <b id="lab-opacidad-val">62 %</b></label>
+              <input type="range" id="lab-opacidad" min="0" max="100" step="1" value="62">
+              <label class="real-check"><input type="checkbox" id="lab-real-mapa"> Usar el mapa 2D puro a la izquierda (su relieve es sintético y no calza con la foto)</label>
+            </div>
             <p class="caption" id="lab-real-msg"></p>
             <p class="real-src" id="lab-real-credito"></p>
           </div>
@@ -497,13 +504,17 @@
       <div class="section-head">
         <p class="eyebrow">Sentinel-1 · COMET-LiCSAR</p>
         <h2>Datos reales</h2>
-        <p>Interferogramas reales procesados por COMET-LiCSAR, no modelos. Elige un ejemplo, cambia la vista y haz clic en el mapa para trazar perfiles. Los ejemplos se editan en <code>datos-reales/catalogo.js</code>, y puedes abrir tus propios GeoTIFF de LiCSAR.</p>
+        <p>Interferogramas reales procesados por COMET-LiCSAR, no modelos. En el menú <b>Ejemplo real</b> están agrupados: terremotos chilenos (Illapel 2015, Calama 2024, Atacama 2026), volcanes y otros casos chilenos, y terremotos de otros países (Tíbet, Myanmar, Venezuela). Elige un ejemplo, cambia la vista y haz clic en el mapa para trazar perfiles. Los ejemplos se editan en <code>datos-reales/catalogo.js</code>, y puedes abrir tus propios GeoTIFF de LiCSAR.</p>
       </div>
       <div class="real-layout">
+        <div class="card real-pickbar">
+          <div class="real-pick-main">
+            <label class="real-pick-label" for="real-select">Ejemplo real</label>
+            <select id="real-select" aria-label="Elegir ejemplo real"></select>
+            <div id="real-card" class="real-card-info"></div>
+          </div>
+        </div>
         <aside class="card real-side">
-          <h3>Ejemplo</h3>
-          <select id="real-select" aria-label="Elegir ejemplo real"></select>
-          <div id="real-card" class="real-card-info"></div>
           <div id="real-drop" class="real-drop">
             <label class="btn ghost small">Abrir GeoTIFF de LiCSAR<input type="file" id="real-file" accept=".tif,.tiff" multiple hidden></label>
             <small>o arrastra aquí <code>.geo.unw.tif</code> (+ <code>.geo.cc.tif</code> y <code>.geo.hgt.tif</code> opcionales)</small>
@@ -562,14 +573,14 @@
           <p id="real-msg" class="real-msg" hidden></p>
           <div class="real-views">
             <div class="card canvas-card">
-              <div class="map-header"><h3 id="real-vista-nombre">Interferograma</h3><span class="real-head-btns"><button type="button" class="btn primary small" id="real-cmp-btn" aria-pressed="false">🔍 Vista comparativa</button><button type="button" class="btn ghost small" id="real-ver-sat">🛰 Ver zona real</button></span></div>
+              <div class="map-header"><h3 id="real-vista-nombre">Interferograma</h3><span class="real-head-btns"><button type="button" class="btn primary small" id="real-cmp-btn" aria-pressed="true">✕ Cerrar comparación</button><button type="button" class="btn ghost small" id="real-ver-sat">🛰 Ver zona real</button></span></div>
               <canvas id="real-map" class="real-map" width="640" height="480"></canvas>
               <canvas id="real-cb" class="real-cb" height="16"></canvas>
               <div class="real-cb-labels"><span id="real-cb-min"></span><span id="real-cb-mid"></span><span id="real-cb-max"></span></div>
               <p class="caption" id="real-vista-ayuda"></p>
               <p class="real-read" id="real-read">Pasa el mouse sobre el mapa</p>
             </div>
-            <div class="card canvas-card" id="real-cmp-card" hidden>
+            <div class="card canvas-card" id="real-cmp-card">
               <div class="map-header"><h3>Realidad (satélite) vs. vista</h3></div>
               <canvas id="real-cmp-canvas" class="real-map" data-read="real-read"></canvas>
               <div class="real-ctl" id="real-cortina-wrap">
@@ -582,11 +593,16 @@
             <div class="card canvas-card">
               <div class="map-header"><h3>Vista 3D</h3><label class="real-check" id="real-sat3d-wrap"><input type="checkbox" id="real-sat3d"> 🛰 Foto satelital sobre el relieve</label></div>
               <canvas id="real-3d" class="real-3d"></canvas>
-              <p class="caption" id="real-3d-msg">Arrastra para girar, rueda para acercar. Mismos colores que el mapa.</p>
+              <p class="caption" id="real-3d-msg">Arrastra para girar, rueda para acercar. Mismos colores que el mapa. Activa «Foto satelital sobre el relieve» y ajusta la opacidad para ver la foto y los colores InSAR a la vez.</p>
               <div class="real-3d-ctl">
                 <label>Altura: <select id="real-alt3d"><option value="topo">Topografía real (DEM)</option><option value="los">Desplazamiento LOS</option><option value="vertical">Vertical real (asc + desc)</option><option value="plano">Plano</option></select></label>
                 <label>Exageración <input type="range" id="real-exag" min="1" max="10" step="0.5" value="3"> <b id="real-exag-val">3×</b></label>
                 <label class="real-check"><input type="checkbox" id="real-sombra" checked> Sombreado del relieve</label>
+              </div>
+              <div class="real-ctl" id="real-sat3d-op-wrap" hidden>
+                <label>Opacidad de la foto satelital sobre el relieve: <b id="real-sat3d-op-val">50 %</b></label>
+                <input type="range" id="real-sat3d-op" min="0" max="100" step="5" value="50">
+                <small>Con «Foto satelital sobre el relieve» activo: 0 % deja solo los colores InSAR y 100 % solo la foto. Los valores intermedios muestran ambos.</small>
               </div>
             </div>
           </div>
@@ -667,14 +683,15 @@
   </main>
 
     <footer class="footer">
-    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-05l · falla corregida, vistas unificadas</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
+    <p><strong>InSAR Interactivo</strong> <span class="version-tag">v2026-12-07c · terremotos chilenos, nombres de lugares y pantalla completa</span> — App didáctica estática para GitHub Pages. El caso "real simplificado" está inspirado en observaciones Sentinel-1 publicadas sobre la erupción de La Cumbre (Galápagos, 2020); ha sido simplificado con fines educativos.</p>
     <p class="footer-small">Fuentes de referencia: NASA Earthdata, ESA Sentinel-1, Alaska Satellite Facility, USGS InSAR e insar.dev. No reemplaza un procesamiento InSAR científico completo.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="js/app.js?v=20261205l"></script>
-  <script src="datos-reales/catalogo.js?v=20261205l"></script>
-  <script src="js/datos-reales.js?v=20261205l"></script>
-  <script src="js/vista-real.js?v=20261205l"></script>
+  <script src="js/app.js?v=20261207c"></script>
+  <script src="datos-reales/catalogo.js?v=20261207c"></script>
+  <script src="js/datos-reales.js?v=20261207c"></script>
+  <script src="js/vista-real.js?v=20261207c"></script>
+  <script src="js/pantalla-completa.js?v=20261207c"></script>
 </body>
 </html>

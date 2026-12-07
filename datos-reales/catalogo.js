@@ -19,7 +19,7 @@
      descripcion texto principal (puede tener <b>, <i>)
      observa     lista de cosas que el alumno debe notar
      preguntas   lista de preguntas para discutir en clase
-     vista       vista inicial: 'wrapped' | 'unw' | 'los' | 'vert' | 'cc' | 'hgt'
+     vista       vista inicial: 'wrapped' | 'los' | 'cc' | 'hgt' | 'sat' | 'vertical' | 'este'
      cicloCm     cm de desplazamiento por cada vuelta de color (λ/2 = 2.77)
      referencia  [lat, lon] punto que se fija como cero (opcional)
      perfil      [[latA, lonA], [latB, lonB]] perfil inicial (opcional)
@@ -27,7 +27,12 @@
      mogi        { centro: [lat, lon], profKm, dV }  valores iniciales del
                  modelo de Mogi (dV en millones de m³) (opcional)
      fuente      cita de los datos
-     region      grupo del menú desplegable (p. ej. 'Chile', 'Otros países')
+     region      grupo del menú desplegable. Grupos en uso (su orden está en ORDEN_GRUPOS,
+                 js/datos-reales.js): 'Chile · terremotos', 'Chile · volcanes y otros',
+                 'Otros países · terremotos'. Un nombre nuevo crea un grupo nuevo al final.
+     lugares     nombres de referencia dibujados en el mapa, la imagen satelital y la
+                 comparación: [[lat, lon, 'Ciudad'], ...]. En MAYÚSCULAS ('ARGENTINA')
+                 se dibuja como nombre de país, sin punto (opcional)
      umbralCc    máscara de coherencia inicial, 0 a 0.9 (opcional; 0 = sin máscara)
      fotos       fotos de terreno para el panel "Cómo se ve en la realidad" (opcional):
                  [{ src: 'datos-reales/fotos/x.jpg' o una URL, texto: '...', credito: 'autor, licencia' }]
@@ -37,6 +42,8 @@
 window.CATALOGO_REAL = [
   {
     id: 'maule2024',
+    region: 'Chile · volcanes y otros',
+    lugares: [[-36.06, -70.50, 'Laguna del Maule'], [-35.98, -70.39, 'Paso Pehuenche'], [-36.25, -70.22, 'ARGENTINA'], [-36.25, -70.80, 'CHILE']],
     titulo: 'Laguna del Maule: alzamiento volcánico (asc + desc)',
     lugar: 'Región del Maule, Chile (36,1° S, 70,5° O)',
     fechas: 'mar 2024 a mar 2025 (1 año), dos órbitas',
@@ -65,12 +72,65 @@ window.CATALOGO_REAL = [
     fuente: 'COMET-LiCSAR, frames 083D_12636_131313 y 018A_12668_131313 (contiene datos Copernicus Sentinel-1 modificados, ESA). Licencia CC-BY 4.0. Vectores LOS de los archivos E/N/U de LiCSAR.',
   },
   {
+    id: 'illapel2015',
+    region: 'Chile · terremotos',
+    titulo: 'Terremoto de Illapel Mw 8,3 (16 sep 2015)',
+    lugar: 'Región de Coquimbo, Chile (31,6° S, 71,2° O)',
+    fechas: '24 ago 2015 a 17 sep 2015 (24 días, cosísmico)',
+    tipo: 'sismo',
+    vista: 'wrapped',
+    cicloCm: 2.77,
+    perfil: [[-31.6, -71.55], [-31.6, -70.05]],
+    referencia: [-32.2, -70.1],
+    marcador: [-31.57, -71.59, '← epicentro, 8 km al oeste (en el mar)'],
+    lugares: [[-31.63, -71.17, 'Illapel'], [-31.91, -71.51, 'Los Vilos'], [-31.78, -70.97, 'Salamanca'], [-31.40, -71.46, 'Canela'], [-31.45, -70.12, 'ARGENTINA']],
+    descripcion: 'Interferograma <b>real</b> de Sentinel-1 (órbita descendente) que abarca el megaterremoto de subducción de Illapel (Mw 8,3, 16 de septiembre de 2015). El epicentro (USGS: 31,57° S, 71,67° O) está en el mar, justo al oeste del borde de la imagen. Las franjas se <b>aprietan hacia la costa (noroeste)</b>: allí el suelo se movió unos <b>55 cm alejándose del satélite</b> en LOS. Como la órbita descendente mira hacia el oeste, alejarse del satélite significa sobre todo que <b>el continente se desplazó hacia el oeste, hacia la fosa</b>, al liberarse la placa que estaba trabada. Hacia la cordillera el desplazamiento disminuye.',
+    observa: [
+      'Cuenta las franjas desde el borde este (cerca de cero) hacia la costa: cada vuelta de color son 2,8 cm.',
+      'Cerca de la costa las franjas se juntan tanto que se pierde la coherencia: allí el desplazamiento es mayor.',
+      'Los nombres de ciudades (Illapel, Salamanca, Los Vilos) ayudan a ubicar la zona; activa «Ver zona real» para compararla con la imagen satelital.',
+      'La imagen satelital NO muestra la deformación: medio metro de movimiento horizontal no se ve a simple vista desde el espacio. Por eso se usa InSAR.',
+    ],
+    preguntas: [
+      '¿Por qué el desplazamiento crece hacia la costa en un terremoto de subducción?',
+      'Si el satélite mira al oeste, ¿un movimiento hacia el oeste acerca o aleja el suelo del satélite? ¿Coincide con el signo que ves?',
+      'Compara con el ejemplo «Terremoto de Illapel 2015» del Laboratorio (modelo de Okada). ¿Qué se parece y qué no?',
+    ],
+    fuente: 'COMET-LiCSAR, frame 156D_12184_101305, par 20150824_20150917, archivo CEDA (contiene datos Copernicus Sentinel-1 modificados, ESA). Epicentro: USGS us20003k7a. Licencia CC-BY 4.0.',
+  },
+  {
+    id: 'calama2024',
+    region: 'Chile · terremotos',
+    titulo: 'Sismo profundo de Calama M7,4 (19 jul 2024): casi no deforma la superficie',
+    lugar: 'Región de Antofagasta, Chile (23,1° S, 67,8° O)',
+    fechas: '7 jul 2024 a 19 jul 2024 (12 días, cosísmico)',
+    tipo: 'sismo',
+    vista: 'los',
+    cicloCm: 2.77,
+    perfil: [[-22.9, -69.2], [-22.9, -67.4]],
+    marcador: [-23.05, -67.78, 'Epicentro USGS (117 km de profundidad)'],
+    lugares: [[-22.46, -68.93, 'Calama'], [-22.31, -68.90, 'Chuquicamata'], [-22.91, -68.20, 'San Pedro de Atacama'], [-21.70, -67.55, 'BOLIVIA']],
+    descripcion: 'Un <b>contraejemplo</b> útil: el sismo M7,4 del 19 de julio de 2024 fue muy grande pero ocurrió a <b>117 km de profundidad</b>, dentro de la placa de Nazca que se hunde bajo los Andes. A esa profundidad la deformación se reparte en un área enorme y llega a la superficie con apenas unos milímetros. Lo que se ve en el mapa (±4 cm) son sobre todo <b>retardos atmosféricos</b> que siguen la topografía, no el sismo. Compáralo con Illapel 2015, que fue superficial (~25 km) y movió el suelo más de medio metro.',
+    observa: [
+      'No hay un patrón de franjas centrado en el epicentro.',
+      'Compara la vista LOS con la Topografía: las manchas siguen los cerros y los salares.',
+      'La coherencia es altísima (desierto), así que la falta de señal no es por mala calidad de los datos.',
+    ],
+    preguntas: [
+      '¿Por qué un sismo más profundo deforma menos la superficie? (pista: prueba profundidades en el Laboratorio)',
+      '¿Cómo demostrarías que la señal es atmósfera y no deformación?',
+    ],
+    fuente: 'COMET-LiCSAR, frame 156D_11226_131313, par 20240707_20240719 (contiene datos Copernicus Sentinel-1 modificados, ESA). Sismo: USGS, M7,4 del 19-07-2024. Licencia CC-BY 4.0.',
+  },
+  {
     id: 'venezuela2026',
-    oculto: true,   // tiene muchos huecos por vegetación; quita esta línea para mostrarlo
+    lugares: [[10.16, -68.00, 'Valencia'], [10.25, -67.60, 'Maracay'], [10.18, -67.75, 'Lago de Valencia'], [10.34, -67.04, 'Los Teques'], [9.91, -67.35, 'San Juan de los Morros']],
+    corto: 'Venezuela 2026 · M7,5',
     titulo: 'Sismo M7,5 en Venezuela (24 jun 2026)',
     lugar: 'Yaracuy–Carabobo, Venezuela (10,4° N, 68,5° O)',
     fechas: '18 jun 2026 a 25 jun 2026 (7 días, cosísmico)',
     tipo: 'sismo',
+    region: 'Otros países · terremotos',
     vista: 'wrapped',
     cicloCm: 2.77,
     perfil: [[10.45, -67.0], [9.8, -67.0]],
@@ -89,6 +149,8 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'atacama2026',
+    region: 'Chile · terremotos',
+    lugares: [[-28.58, -70.76, 'Vallenar'], [-28.50, -71.08, 'Freirina'], [-28.95, -70.89, 'Domeyko'], [-28.75, -70.48, 'Alto del Carmen']],
     titulo: 'Atacama: cuando la atmósfera engaña',
     lugar: 'Copiapó–Vallenar, Chile (28,5° S, 70,5° O)',
     fechas: '8 mar 2026 a 14 mar 2026 (6 días)',
@@ -110,7 +172,8 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'maule12dias',
-    region: 'Chile',
+    lugares: [[-36.06, -70.50, 'Laguna del Maule'], [-35.98, -70.39, 'Paso Pehuenche'], [-36.25, -70.22, 'ARGENTINA'], [-36.25, -70.80, 'CHILE']],
+    region: 'Chile · volcanes y otros',
     titulo: 'Laguna del Maule en 12 días: la atmósfera tapa al volcán',
     lugar: 'Región del Maule, Chile (36,1° S, 70,5° O)',
     fechas: '11 mar 2025 a 23 mar 2025 (12 días)',
@@ -137,7 +200,8 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'maule2anos',
-    region: 'Chile',
+    lugares: [[-36.06, -70.50, 'Laguna del Maule'], [-35.98, -70.39, 'Paso Pehuenche'], [-36.25, -70.22, 'ARGENTINA'], [-36.25, -70.80, 'CHILE']],
+    region: 'Chile · volcanes y otros',
     titulo: 'Laguna del Maule en 2 años: cuando el desenrollado falla',
     lugar: 'Región del Maule, Chile (36,1° S, 70,5° O)',
     fechas: '9 may 2023 a 10 may 2025 (2 años)',
@@ -165,7 +229,8 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'sur2025',
-    region: 'Chile',
+    lugares: [[-40.59, -72.12, 'Volcán Puyehue'], [-40.96, -72.27, 'Volcán Puntiagudo'], [-41.15, -72.80, 'Lago Llanquihue'], [-40.82, -72.50, 'Lago Rupanco'], [-40.68, -72.60, 'Entre Lagos'], [-40.75, -71.85, 'ARGENTINA']],
+    region: 'Chile · volcanes y otros',
     titulo: 'Volcanes del sur: el bosque borra la señal',
     lugar: 'Osorno, Puyehue–Cordón Caulle y Puntiagudo, Chile (40,9° S, 72,4° O)',
     fechas: '11 mar 2025 a 24 mar 2026 (1 año)',
@@ -193,11 +258,13 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'dingri2025',
+    lugares: [[28.66, 87.12, 'Tingri'], [29.13, 87.64, 'Lhatse']],
+    corto: 'Tíbet 2025 · M7,1',
     titulo: 'Sismo M7,1 de Dingri, Tíbet (7 ene 2025)',
     lugar: 'Sur del Tíbet, China (28,6° N, 87,4° E)',
     fechas: '20 dic 2024 a 13 ene 2025 (cosísmico)',
     tipo: 'sismo',
-    region: 'Otros países',
+    region: 'Otros países · terremotos',
     vista: 'wrapped',
     cicloCm: 8,   // franjas muy juntas cerca de la falla: cada vuelta de color = 8 cm (λ/2 = 2,77 cm)
     marcador: [28.64, 87.36, 'Epicentro USGS'],
@@ -218,11 +285,13 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'myanmar2025',
+    lugares: [[22.57, 95.70, 'Shwebo'], [22.88, 95.98, 'Thabeikkyin']],
+    corto: 'Myanmar 2025 · M7,7',
     titulo: 'Sismo M7,7 de Mandalay, Myanmar (28 mar 2025)',
     lugar: 'Falla de Sagaing, Myanmar (22,0° N, 95,9° E)',
     fechas: '24 mar 2025 a 5 abr 2025 (cosísmico)',
     tipo: 'sismo',
-    region: 'Otros países',
+    region: 'Otros países · terremotos',
     vista: 'wrapped',
     cicloCm: 5,   // franjas muy juntas cerca de la falla: cada vuelta de color = 5 cm (λ/2 = 2,77 cm)
     marcador: [22.0, 95.93, 'Epicentro USGS'],
@@ -243,11 +312,12 @@ window.CATALOGO_REAL = [
   },
   {
     id: 'nagqu2026',
+    corto: 'Tíbet 2026 · M7,0',
     titulo: 'Sismo M7,0 al este de Nagqu, Tíbet (22 oct 2026)',
     lugar: 'Meseta del Tíbet, China (32,3° N, 93,7° E)',
     fechas: '19 oct 2026 a 31 oct 2026 (cosísmico)',
     tipo: 'sismo',
-    region: 'Otros países',
+    region: 'Otros países · terremotos',
     vista: 'wrapped',
     cicloCm: 8,   // franjas muy juntas cerca de la falla: cada vuelta de color = 8 cm (λ/2 = 2,77 cm)
     marcador: [32.34, 93.71, 'Epicentro USGS'],

@@ -4,7 +4,7 @@ Aplicación web estática e interactiva para aprender los conceptos básicos de 
 
 ## Qué incluye
 
-- **Navegación por pestañas**: Inicio, Ondas, Laboratorio 2D/3D, Crea tu ejemplo y Glosario.
+- **Navegación por pestañas**: Inicio, Ondas, Laboratorio 2D/3D, Línea de vista, Comparar, Datos reales, Crea tu ejemplo, Métodos y Glosario.
 - **Definiciones a pedido**: glosario buscable (incluye preguntas como “qué es fase”) y tarjetas de conceptos.
 - **Laboratorio de ondas**: explica cómo una onda de radar cambia de fase con el desplazamiento (Δφ ≈ 4π·Δd/λ).
 - **Visualización 2D**: fase envuelta, fase desenvuelta, desplazamiento LOS y amplitud.
@@ -36,6 +36,8 @@ index.html                    la app (abrir con doble clic)
 css/styles.css                estilos
 js/app.js                     laboratorio, ejemplos y pestañas
 js/datos-reales.js            pestaña "Datos reales"
+js/vista-real.js              comparación con la zona real en el Laboratorio
+js/pantalla-completa.js       botón de pantalla completa de las vistas
 js/lib/geotiff.js             lector de GeoTIFF (para abrir archivos propios)
 datos-reales/catalogo.js      LISTA EDITABLE de ejemplos reales (textos, preguntas, fotos)
 datos-reales/interferogramas/ datos de cada ejemplo (<id>.js)
@@ -46,7 +48,19 @@ _archivo/                     respaldos y archivos temporales (la app no los usa
 
 ## Pestaña "Datos reales" (Sentinel-1, COMET-LiCSAR)
 
-Interferogramas reales, no modelos. Casos chilenos incluidos: Laguna del Maule en 1 año (dos órbitas, vertical y este-oeste reales), en 12 días (la atmósfera domina) y en 2 años (el desenrollado falla); Atacama 2026 (atmósfera que imita deformación); y volcanes del sur (el bosque borra la coherencia). Además hay sismos de otros países.
+Interferogramas reales, no modelos. Casos chilenos incluidos: Laguna del Maule en 1 año (dos órbitas, vertical y este-oeste reales), en 12 días (la atmósfera domina) y en 2 años (el desenrollado falla); Atacama 2026 (atmósfera que imita deformación); y volcanes del sur (el bosque borra la coherencia).
+
+El selector **Ejemplo real** agrupa los casos (campo `region` de `catalogo.js`; el orden de los grupos está en `ORDEN_GRUPOS` de `js/datos-reales.js`):
+
+- **Chile · terremotos**: Illapel 2015 Mw 8,3 (datos reales del archivo CEDA, ~55 cm en LOS hacia la costa), Calama 2024 M7,4 (sismo a 117 km de profundidad: casi no deforma la superficie, buen contraejemplo) y Atacama 2026 (sismo mar adentro; lo que se ve es atmósfera).
+- **Chile · volcanes y otros**: Laguna del Maule (1 año, 12 días y 2 años) y volcanes del sur.
+- **Otros países · terremotos**: Venezuela 2026, Tíbet 2025, Myanmar 2025 y Tíbet 2026.
+
+Cada ejemplo puede tener **nombres de lugares** (campo `lugares: [[lat, lon, 'Ciudad'], ...]`; en MAYÚSCULAS se dibuja como país), que aparecen en el mapa, en la imagen satelital y en la comparación. Los ejemplos reales simplificados del Laboratorio tienen lo mismo (campos `geo` y `lugares` en `js/app.js`).
+
+**Ojo:** una imagen satelital óptica no muestra deformaciones de centímetros (ni de medio metro en horizontal). Por eso se usa InSAR: la imagen sirve para ubicarse, no para ver el movimiento.
+
+**Pantalla completa** (`js/pantalla-completa.js`): botón «⛶ Pantalla completa» en el mapa 2D, la comparación con satélite y el 3D, tanto en el Laboratorio como en Datos reales. La vista ocupa la pantalla y a la derecha quedan sus controles (vista, mezcla con satélite, opacidad, exageración, cortina), que se pueden mover sin salir. `Esc` para salir. Para agregar otra vista, suma una línea a `VISTAS` en ese archivo.
 
 Todo lo que hay que tocar para personalizarla:
 
@@ -69,11 +83,13 @@ python herramientas/preparar_licsar.py --id maule2024 --frame 083D_12636_131313 
   --titulo "Laguna del Maule: alzamiento volcánico"
 ```
 
-Dónde buscar frames y fechas: portal COMET-LiCS (https://comet.nerc.ac.uk/comet-lics-portal/) y la lista de sismos de COMET (https://comet.nerc.ac.uk/earthquakes/). Los pares recientes están en `gws-access.jasmin.ac.uk`; los antiguos (por ejemplo Illapel 2015) solo en el archivo CEDA (`dap.ceda.ac.uk`).
+Dónde buscar frames y fechas: portal COMET-LiCS (https://comet.nerc.ac.uk/comet-lics-portal/) y la lista de sismos de COMET (https://comet.nerc.ac.uk/earthquakes/). Los pares recientes están en `gws-access.jasmin.ac.uk`; los antiguos (por ejemplo Illapel 2015) solo en el archivo CEDA (`dap.ceda.ac.uk/neodc/comet/data/licsar_products/<pista de 2 dígitos>/<frame>/<par>/`). `preparar_licsar.py` arma ambas rutas solo.
 
 Opciones del script: `--frame2/--par2` agrega la otra órbita y calcula **vertical y este-oeste reales** (como en Laguna del Maule); `--auto` recorta los bordes sin datos; `--ref lat lon` fija el punto cero.
 
 Panel desplegable **Cómo se ve en la realidad**: muestra la vista actual junto a la imagen satelital (Sentinel-2 cloudless de EOX, mismo recuadro, con el perfil y los marcadores) y las fotos de terreno. También hay una vista "Imagen satelital (color real)", que se puede ver en 3D, y un control para mezclar el interferograma con la imagen. Las imágenes satelitales funcionan sin internet; las fotos de Wikimedia se cargan desde internet (o se descargan con `--descargar`). Licencias: Sentinel-2 cloudless, CC BY-NC-SA 4.0 (uso educativo, citando a EOX); cada foto indica su autor y licencia.
+
+En el **Laboratorio**, los ejemplos reales simplificados abren una comparación por cortina (`js/vista-real.js`) donde el patrón InSAR se dibuja **sobre la misma foto satelital**, así el encuadre y la escala calzan píxel a píxel. La casilla "Usar el mapa 2D puro" vuelve al mapa sintético (cuyo relieve no calza con la foto) para comparar ambas vistas.
 
 En la pestaña también se puede **ajustar un modelo de Mogi** (centro, profundidad, ΔV) y ver el residuo datos − modelo.
 
